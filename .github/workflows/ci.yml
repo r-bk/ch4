@@ -111,3 +111,5 @@ jobs:
           components: rustfmt
       - name: format all
         run: cargo fmt -- --check
+      - name: cargo deny
+        uses: EmbarkStudios/cargo-deny-action@v2
