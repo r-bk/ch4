@@ -3,7 +3,7 @@ use crate::{
     fmt::rdata::{RDataFmt, RDataFormatter},
 };
 use anyhow::{Result, bail};
-use chrono::{DateTime, Local};
+use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
     message::{Header, RCode, RecordsSection, reader::MessageReader},
     names::InlineName,
@@ -342,8 +342,10 @@ impl<'a, 'b> Output<'a, 'b> {
             println!(";; SERVER: {ns}");
         }
         if let Some(ts) = self.ts {
-            let datetime: DateTime<Local> = DateTime::from(ts);
-            println!(";; WHEN: {}", datetime.to_rfc2822());
+            let when = ZonedDateTime::try_from(ts)
+                .and_then(|zdt| rfc2822::to_string(&zdt))
+                .expect("failed to format the query time");
+            println!(";; WHEN: {when}");
         }
         println!(";; MSG SIZE rcvd: {}", self.msg.len());
     }
