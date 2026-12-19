@@ -1,6 +1,6 @@
 use anyhow::Result;
 use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
-use chrono::{DateTime, NaiveDateTime, Utc};
+use jiff::Timestamp;
 use rsdns::records::Type;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -16,29 +16,26 @@ pub struct EncodedTime {
     pub nanos: u32,
 }
 
-impl From<EncodedTime> for NaiveDateTime {
-    fn from(t: EncodedTime) -> Self {
-        DateTime::from_timestamp(t.secs, t.nanos)
-            .expect("failed to convert a timestamp")
-            .naive_utc()
-    }
-}
+const NANOS_PER_SEC: i128 = 1_000_000_000;
 
 impl From<SystemTime> for EncodedTime {
     fn from(st: SystemTime) -> Self {
-        let dt: DateTime<Utc> = DateTime::from(st);
+        let ns = Timestamp::try_from(st)
+            .expect("failed to convert a system time")
+            .as_nanosecond();
         Self {
-            secs: dt.timestamp(),
-            nanos: dt.timestamp_subsec_nanos(),
+            secs: ns.div_euclid(NANOS_PER_SEC) as i64,
+            nanos: ns.rem_euclid(NANOS_PER_SEC) as u32,
         }
     }
 }
 
 impl From<EncodedTime> for SystemTime {
     fn from(et: EncodedTime) -> Self {
-        let ndt: NaiveDateTime = et.into();
-        let dt: DateTime<Utc> = DateTime::from_naive_utc_and_offset(ndt, Utc);
-        dt.into()
+        let nanos = i32::try_from(et.nanos).expect("failed to convert a timestamp");
+        Timestamp::new(et.secs, nanos)
+            .and_then(SystemTime::try_from)
+            .expect("failed to convert a timestamp")
     }
 }
 
