@@ -46,9 +46,9 @@ features = [
 ]
 
 [build-dependencies]
-built = { version = "0.8.1", features = [
+built = { version = "0.9.0", features = [
     "git2",
-    "chrono",
+    "jiff",
     "semver",
     "dependency-tree",
 ] }
