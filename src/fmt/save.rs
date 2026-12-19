@@ -143,3 +143,37 @@ impl EncodedMessage {
         self.duration.map(|d| d.into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::UNIX_EPOCH;
+
+    // Exercises the secs/nanos pair that --save writes for a query time and
+    // --read parses back, so that a file keeps its meaning across ch4 versions.
+    // Simulates query times after, at and before the Unix epoch.
+    #[test]
+    fn encoded_time_round_trip() {
+        let cases = [
+            // after the epoch: whole seconds and their fraction, in the 100 ns
+            // steps that SystemTime keeps on Windows
+            (
+                UNIX_EPOCH + Duration::new(1_766_181_600, 123_456_700),
+                1_766_181_600,
+                123_456_700,
+            ),
+            // the epoch itself
+            (UNIX_EPOCH, 0, 0),
+            // before the epoch: seconds round down, nanoseconds stay positive
+            (UNIX_EPOCH - Duration::new(0, 500_000_000), -1, 500_000_000),
+            (UNIX_EPOCH - Duration::new(2, 250_000_000), -3, 750_000_000),
+        ];
+        for (st, secs, nanos) in cases {
+            // encode the time and check the stored pair
+            let et = EncodedTime::from(st);
+            assert_eq!((et.secs, et.nanos), (secs, nanos));
+            // decode the pair and check the original time comes back
+            assert_eq!(SystemTime::from(et), st);
+        }
+    }
+}
