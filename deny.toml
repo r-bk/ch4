@@ -1,0 +1,13 @@
+[graph]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+ignore = [
+    { id = "RUSTSEC-2025-0052", reason = "async-std is used only by the net-async-std feature" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils is used only through async-std" },
+]
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "Unicode-3.0", "Zlib"]
+exceptions = [{ crate = "smol-timeout", allow = ["MPL-2.0"] }]
