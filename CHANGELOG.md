@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - replace the unmaintained `chrono` dependency with `jiff`
+- honor the `TZ` environment variable on Windows too, in the time shown by
+  `;; WHEN:`
 - upgrade to `rsdns v0.24.1`
 
 ### Removed
