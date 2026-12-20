@@ -23,7 +23,6 @@ jobs:
           - macos-latest
         feature:
           - net-std
-          - net-async-std
           - net-tokio
           - net-smol
           - default
@@ -71,13 +70,11 @@ jobs:
         run: cargo build --no-default-features --features ${{ matrix.feature }}
 
       - name: show ch4 info
-        if: ${{ !(matrix.feature == 'net-async-std' && matrix.runs_on == 'windows-latest') }}
         env:
           RUST_BACKTRACE: "full"
         run: cargo run --no-default-features --features ${{ matrix.feature }} -- --info
 
       - name: ch4 list nameservers
-        if: ${{ !(matrix.feature == 'net-async-std' && matrix.runs_on == 'windows-latest') }}
         env:
           RUST_BACKTRACE: "full"
         run: cargo run --no-default-features --features ${{ matrix.feature }} -- --list-nameservers
