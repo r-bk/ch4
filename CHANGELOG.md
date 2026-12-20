@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - replace the unmaintained `chrono` dependency with `jiff`
+- upgrade to `rsdns v0.24.1`
+
+### Removed
+
+- (breaking) remove the `net-async-std` feature, since `async-std` is
+  discontinued. Build with the default `net-tokio` feature or with `net-smol`
+  instead, for example `cargo install ch4 --no-default-features --features net-smol`.
 
 ## [0.20.0] - 2026-04-25
 
