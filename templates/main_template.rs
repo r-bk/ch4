@@ -11,8 +11,6 @@ pub fn render(is_async: bool) -> TokenStream {
             cfg_if::cfg_if! {
                 if #[cfg(feature = "net-tokio")] {
                     use rsdns::clients::tokio::Client;
-                } else if #[cfg(feature = "net-async-std")] {
-                    use rsdns::clients::async_std::Client;
                 } else if #[cfg(feature = "net-smol")] {
                     use rsdns::clients::smol::Client;
                 } else {

@@ -8,7 +8,7 @@ with which it tries to be mostly compatible.
 
 *ch4* by default uses the [tokio](https://github.com/tokio-rs/tokio) async runtime and the
 corresponding *rsdns* client. It can be built with all clients and async runtimes supported
-by *rsdns* via the same set of features `net-tokio`, `net-async-std`, `net-smol` and `net-std`.
+by *rsdns* via the same set of features `net-tokio`, `net-smol` and `net-std`.
 
 [![crates.io][crates-badge]][crates-url]
 
