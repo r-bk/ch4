@@ -9,9 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- query the `CAA` and `SPF` types, e.g. `ch4 example.com caa`. Their records
+  are printed in the generic `\#` form of RFC 3597. A query name `caa` or
+  `spf` needs a trailing dot, e.g. `ch4 caa.`.
+
 ### Changed
 
 - replace the `zyn` build dependency with `quote`
+- upgrade to `rsdns v0.26.0`
+
+### Fixed
+
+- accept a query name that holds characters such as `/`, as in
+  `0/26.2.0.192.in-addr.arpa`, or escapes such as `\.` and `\DDD`, as in
+  `a\.b.example`. A response with such a name is printed with special
+  characters escaped as *dig* does. Both failed before.
 
 ## [0.21.0] - 2026-12-20
 
