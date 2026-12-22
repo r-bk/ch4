@@ -12,51 +12,51 @@ use windows::Win32::{
 pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
     let flags = GAA_FLAG_INCLUDE_TUNNEL_BINDINGORDER;
 
-    let ans = unsafe {
-        let mut buf_size = 0;
-        let error = GetAdaptersAddresses(AF_UNSPEC.0.into(), flags, None, None, &mut buf_size);
+    let mut buf_size = 0;
+    let error =
+        unsafe { GetAdaptersAddresses(AF_UNSPEC.0.into(), flags, None, None, &mut buf_size) };
 
-        match WIN32_ERROR(error) {
-            ERROR_BUFFER_OVERFLOW => {}
-            e => {
-                bail!("GetAdaptersAddresses#1 failed: {e:?}");
-            }
+    match WIN32_ERROR(error) {
+        ERROR_BUFFER_OVERFLOW => {}
+        e => {
+            bail!("GetAdaptersAddresses#1 failed: {e:?}");
         }
+    }
 
-        let block_size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
-        let mut buf = Vec::<IP_ADAPTER_ADDRESSES_LH>::with_capacity(
-            (buf_size as usize).div_ceil(block_size) + 1,
-        );
+    let block_size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
+    let mut buf =
+        Vec::<IP_ADAPTER_ADDRESSES_LH>::with_capacity((buf_size as usize).div_ceil(block_size) + 1);
 
-        let mut buf_size = (buf.capacity() * block_size) as u32;
-        let error = GetAdaptersAddresses(
+    let mut buf_size = (buf.capacity() * block_size) as u32;
+    let error = unsafe {
+        GetAdaptersAddresses(
             AF_UNSPEC.0.into(),
             flags,
             None,
             Some(buf.as_mut_ptr()),
             &mut buf_size,
-        );
-
-        match WIN32_ERROR(error) {
-            NO_ERROR => {}
-            e => {
-                bail!("GetAdaptersAddresses#2 failed: {e:?}");
-            }
-        }
-
-        let mut ans = Vec::new();
-        let mut p_adapter = buf.as_mut_ptr();
-        while !p_adapter.is_null() {
-            let adapter_dns_servers = get_adapter_dns_servers(&*p_adapter);
-            for sa in &adapter_dns_servers {
-                if !ans.contains(sa) {
-                    ans.push(*sa);
-                }
-            }
-            p_adapter = (*p_adapter).Next;
-        }
-        ans
+        )
     };
+
+    match WIN32_ERROR(error) {
+        NO_ERROR => {}
+        e => {
+            bail!("GetAdaptersAddresses#2 failed: {e:?}");
+        }
+    }
+
+    let mut ans = Vec::new();
+    let mut p_adapter = buf.as_mut_ptr();
+    while !p_adapter.is_null() {
+        let adapter = unsafe { &*p_adapter };
+        let adapter_dns_servers = unsafe { get_adapter_dns_servers(adapter) };
+        for sa in &adapter_dns_servers {
+            if !ans.contains(sa) {
+                ans.push(*sa);
+            }
+        }
+        p_adapter = adapter.Next;
+    }
 
     Ok(ans)
 }
@@ -65,30 +65,30 @@ unsafe fn get_adapter_dns_servers(a: &IP_ADAPTER_ADDRESSES_LH) -> Vec<IpAddr> {
     let mut p_address = a.FirstDnsServerAddress;
     let mut ans = Vec::new();
     while !p_address.is_null() {
-        unsafe {
-            let sock_addr = (*p_address).Address.lpSockaddr;
-            if !sock_addr.is_null() {
-                match (*sock_addr).sa_family {
-                    AF_INET => {
-                        let p_sockaddr_in: *const SOCKADDR_IN = sock_addr.cast();
-                        let ipv4 =
-                            Ipv4Addr::from(u32::from_be((*p_sockaddr_in).sin_addr.S_un.S_addr));
-                        if !ipv4.is_unspecified() {
-                            ans.push(ipv4.into());
-                        }
+        let address = unsafe { &*p_address };
+        let sock_addr = address.Address.lpSockaddr;
+        if !sock_addr.is_null() {
+            match unsafe { (*sock_addr).sa_family } {
+                AF_INET => {
+                    let p_sockaddr_in: *const SOCKADDR_IN = sock_addr.cast();
+                    let s_addr = unsafe { (*p_sockaddr_in).sin_addr.S_un.S_addr };
+                    let ipv4 = Ipv4Addr::from(u32::from_be(s_addr));
+                    if !ipv4.is_unspecified() {
+                        ans.push(ipv4.into());
                     }
-                    AF_INET6 => {
-                        let p_sockaddr_in6: *const SOCKADDR_IN6 = sock_addr.cast();
-                        let ipv6 = Ipv6Addr::from((*p_sockaddr_in6).sin6_addr.u.Byte);
-                        if !ipv6.is_unspecified() && !is_unicast_site_local(&ipv6) {
-                            ans.push(ipv6.into());
-                        }
-                    }
-                    _ => {}
                 }
+                AF_INET6 => {
+                    let p_sockaddr_in6: *const SOCKADDR_IN6 = sock_addr.cast();
+                    let bytes = unsafe { (*p_sockaddr_in6).sin6_addr.u.Byte };
+                    let ipv6 = Ipv6Addr::from(bytes);
+                    if !ipv6.is_unspecified() && !is_unicast_site_local(&ipv6) {
+                        ans.push(ipv6.into());
+                    }
+                }
+                _ => {}
             }
-            p_address = (*p_address).Next;
         }
+        p_address = address.Next;
     }
     ans
 }
