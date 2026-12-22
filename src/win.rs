@@ -6,7 +6,9 @@ use windows::Win32::{
     NetworkManagement::IpHelper::{
         GAA_FLAG_INCLUDE_TUNNEL_BINDINGORDER, GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
     },
-    Networking::WinSock::{AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6},
+    Networking::WinSock::{
+        ADDRESS_FAMILY, AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6,
+    },
 };
 
 pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
@@ -67,19 +69,32 @@ unsafe fn get_adapter_dns_servers(a: &IP_ADAPTER_ADDRESSES_LH) -> Vec<IpAddr> {
     while !p_address.is_null() {
         let address = unsafe { &*p_address };
         let sock_addr = address.Address.lpSockaddr;
-        if !sock_addr.is_null() {
-            match unsafe { (*sock_addr).sa_family } {
-                AF_INET => {
-                    let p_sockaddr_in: *const SOCKADDR_IN = sock_addr.cast();
-                    let s_addr = unsafe { (*p_sockaddr_in).sin_addr.S_un.S_addr };
+        let sock_addr_len = usize::try_from(address.Address.iSockaddrLength).unwrap_or(0);
+        if !sock_addr.is_null() && sock_addr_len >= size_of::<ADDRESS_FAMILY>() {
+            match unsafe { (&raw const (*sock_addr).sa_family).read_unaligned() } {
+                AF_INET if sock_addr_len >= size_of::<SOCKADDR_IN>() => {
+                    let s_addr = unsafe {
+                        sock_addr
+                            .cast::<SOCKADDR_IN>()
+                            .read_unaligned()
+                            .sin_addr
+                            .S_un
+                            .S_addr
+                    };
                     let ipv4 = Ipv4Addr::from(u32::from_be(s_addr));
                     if !ipv4.is_unspecified() {
                         ans.push(ipv4.into());
                     }
                 }
-                AF_INET6 => {
-                    let p_sockaddr_in6: *const SOCKADDR_IN6 = sock_addr.cast();
-                    let bytes = unsafe { (*p_sockaddr_in6).sin6_addr.u.Byte };
+                AF_INET6 if sock_addr_len >= size_of::<SOCKADDR_IN6>() => {
+                    let bytes = unsafe {
+                        sock_addr
+                            .cast::<SOCKADDR_IN6>()
+                            .read_unaligned()
+                            .sin6_addr
+                            .u
+                            .Byte
+                    };
                     let ipv6 = Ipv6Addr::from(bytes);
                     if !ipv6.is_unspecified() && !is_unicast_site_local(&ipv6) {
                         ans.push(ipv6.into());
