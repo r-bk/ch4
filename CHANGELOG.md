@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- query the `CAA` and `SPF` types, e.g. `ch4 example.com caa`. Their records
-  are printed in the generic `\#` form of RFC 3597. A query name `caa` or
-  `spf` needs a trailing dot, e.g. `ch4 caa.`.
+- query the `CAA` and `SPF` types, e.g. `ch4 example.com caa`, and print their
+  records as *dig* does, also with `+short`. A query name `caa` or `spf` needs
+  a trailing dot, e.g. `ch4 caa.`.
 
 ### Changed
 
