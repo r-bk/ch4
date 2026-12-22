@@ -57,3 +57,6 @@ syn = { version = "3.0.0", default-features = false, features = [
     "full",
 ] }
 sysinfo = "0.38.4"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
