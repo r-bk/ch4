@@ -82,7 +82,9 @@ oldest supported Rust, and runs cargo-deny.
 - Unsafe code is kept only where an operating system API needs it, such as
   reading the DNS servers of Windows in `src/win.rs`.
 - Every unsafe block comes with a `// SAFETY:` comment that says why the
-  code is sound.
+  code is sound. `Cargo.toml` denies the clippy lint
+  `undocumented_unsafe_blocks`, which checks this. `src/win.rs` builds only
+  on Windows, so only the Windows jobs of the CI check its unsafe blocks.
 - Every `unsafe fn` has a `# Safety` section in its doc comment that lists
   what the caller must guarantee.
 
