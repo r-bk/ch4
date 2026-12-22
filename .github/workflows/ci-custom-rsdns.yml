@@ -94,4 +94,4 @@ jobs:
           toolchain: nightly
           components: rustfmt
       - name: format all
-        run: cargo fmt -- --check
+        run: cargo fmt -- --check --config imports_granularity=Crate
