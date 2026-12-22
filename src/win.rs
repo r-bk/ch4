@@ -15,6 +15,8 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
     let flags = GAA_FLAG_INCLUDE_TUNNEL_BINDINGORDER;
 
     let mut buf_size = 0;
+    // SAFETY: with no buffer, GetAdaptersAddresses only writes the size that
+    // it needs to buf_size.
     let error =
         unsafe { GetAdaptersAddresses(AF_UNSPEC.0.into(), flags, None, None, &mut buf_size) };
 
@@ -30,6 +32,8 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
         Vec::<IP_ADAPTER_ADDRESSES_LH>::with_capacity((buf_size as usize).div_ceil(block_size) + 1);
 
     let mut buf_size = (buf.capacity() * block_size) as u32;
+    // SAFETY: buf has room for buf_size bytes, aligned for
+    // IP_ADAPTER_ADDRESSES_LH.
     let error = unsafe {
         GetAdaptersAddresses(
             AF_UNSPEC.0.into(),
@@ -50,7 +54,12 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
     let mut ans = Vec::new();
     let mut p_adapter = buf.as_mut_ptr();
     while !p_adapter.is_null() {
+        // SAFETY: p_adapter is not null, and is the first adapter that
+        // GetAdaptersAddresses wrote to buf or the Next of one, all of them
+        // in buf.
         let adapter = unsafe { &*p_adapter };
+        // SAFETY: GetAdaptersAddresses wrote the DNS server addresses of the
+        // adapter to buf, which lives until the function returns.
         let adapter_dns_servers = unsafe { get_adapter_dns_servers(adapter) };
         for sa in &adapter_dns_servers {
             if !ans.contains(sa) {
@@ -63,16 +72,28 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
     Ok(ans)
 }
 
+/// # Safety
+///
+/// The DNS server addresses of `a` must be a list that GetAdaptersAddresses
+/// filled in, and must outlive the call.
 unsafe fn get_adapter_dns_servers(a: &IP_ADAPTER_ADDRESSES_LH) -> Vec<IpAddr> {
     let mut p_address = a.FirstDnsServerAddress;
     let mut ans = Vec::new();
     while !p_address.is_null() {
+        // SAFETY: p_address is not null, and is the first DNS server address
+        // of a or the Next of one, which the caller guarantees to be valid.
         let address = unsafe { &*p_address };
         let sock_addr = address.Address.lpSockaddr;
         let sock_addr_len = usize::try_from(address.Address.iSockaddrLength).unwrap_or(0);
         if !sock_addr.is_null() && sock_addr_len >= size_of::<ADDRESS_FAMILY>() {
+            // SAFETY: sock_addr is not null and points to iSockaddrLength bytes,
+            // enough for the family, which is read without assuming alignment.
             match unsafe { (&raw const (*sock_addr).sa_family).read_unaligned() } {
                 AF_INET if sock_addr_len >= size_of::<SOCKADDR_IN>() => {
+                    // SAFETY: the family and the length tell that sock_addr
+                    // holds a SOCKADDR_IN, read without assuming alignment,
+                    // and every field of its address union holds plain
+                    // integers, so any bit pattern is valid.
                     let s_addr = unsafe {
                         sock_addr
                             .cast::<SOCKADDR_IN>()
@@ -87,6 +108,10 @@ unsafe fn get_adapter_dns_servers(a: &IP_ADAPTER_ADDRESSES_LH) -> Vec<IpAddr> {
                     }
                 }
                 AF_INET6 if sock_addr_len >= size_of::<SOCKADDR_IN6>() => {
+                    // SAFETY: the family and the length tell that sock_addr
+                    // holds a SOCKADDR_IN6, read without assuming alignment,
+                    // and every field of its address union holds plain
+                    // integers, so any bit pattern is valid.
                     let bytes = unsafe {
                         sock_addr
                             .cast::<SOCKADDR_IN6>()
