@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `0/26.2.0.192.in-addr.arpa`, or escapes such as `\.` and `\DDD`, as in
   `a\.b.example`. A response with such a name is printed with special
   characters escaped as *dig* does. Both failed before.
+- print `no nameservers` and exit with 1, rather than panic, when a query
+  names no `@server` and the system lists no DNS servers, e.g. with an
+  `/etc/resolv.conf` without a `nameserver` line.
 
 ## [0.21.0] - 2026-12-20
 
