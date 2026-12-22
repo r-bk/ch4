@@ -284,17 +284,13 @@ impl Args {
             exit(1);
         }
 
-        let nameserver = match nameserver_ip_addr {
-            Some(addr) => SocketAddr::from((addr, self.port)),
-            None => {
-                if let Ok(v) = crate::os_nameservers() {
-                    SocketAddr::from((v[0], self.port))
-                } else {
-                    eprintln!("no nameservers");
-                    exit(1);
-                }
-            }
+        let nameserver_ip_addr =
+            nameserver_ip_addr.or_else(|| crate::os_nameservers().ok()?.first().copied());
+        let Some(addr) = nameserver_ip_addr else {
+            eprintln!("no nameservers");
+            exit(1);
         };
+        let nameserver = SocketAddr::from((addr, self.port));
 
         let edns = if edns_enabled {
             EDns::On {
