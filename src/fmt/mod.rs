@@ -106,6 +106,8 @@ impl<'a> Format<'a> {
             Type::TXT => Self::short_rrset::<data::Txt>(msg),
             Type::AAAA => Self::short_rrset::<data::Aaaa>(msg),
             Type::SRV => Self::short_rrset::<data::Srv>(msg),
+            Type::SPF => Self::short_rrset::<data::Spf>(msg),
+            Type::CAA => Self::short_rrset::<data::Caa>(msg),
             t if t.is_meta_type() => {
                 bail!("invalid qtype: {qtype}");
             }
