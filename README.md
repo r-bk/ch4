@@ -17,7 +17,7 @@ by *rsdns* via the same set of features `net-tokio`, `net-smol` and `net-std`.
 
 ## Features
 
-1. Built on Linux, Windows, and MacOS
+1. Built on Linux and Windows
 2. Auto-detection of operating system's default nameserver
 
 

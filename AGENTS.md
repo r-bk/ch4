@@ -32,7 +32,7 @@ The CI runs on every pull request. Before pushing, run at least:
 - `cargo test`, with the same four feature sets
 
 A build has exactly one of the `net-*` features. The CI builds, runs and
-tests each of them on Linux, Windows and macOS, on stable, beta and the
+tests each of them on Linux and Windows, on stable, beta and the
 oldest supported Rust, and runs cargo-deny.
 
 ## Code
