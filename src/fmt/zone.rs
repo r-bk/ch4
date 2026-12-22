@@ -349,3 +349,42 @@ impl<'a, 'b> Output<'a, 'b> {
         println!(";; MSG SIZE rcvd: {}", self.msg.len());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAIN: &[u8] = b"\x07example\x00";
+    const ESCAPED: &[u8] = b"\x07a.b c\x00\"\x07example\x00";
+
+    // Builds a response with one question for qname and one A record owned by
+    // owner.
+    fn response(qname: &[u8], owner: &[u8]) -> Vec<u8> {
+        let mut msg = Vec::new();
+        // header: id 0, response with rd and ra, one question, one answer
+        msg.extend_from_slice(b"\x00\x00\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00");
+        // question: qname IN A
+        msg.extend_from_slice(qname);
+        msg.extend_from_slice(b"\x00\x01\x00\x01");
+        // answer: owner A IN, TTL 300, 192.0.2.1
+        msg.extend_from_slice(owner);
+        msg.extend_from_slice(b"\x00\x01\x00\x01\x00\x00\x01\x2c\x00\x04\xc0\x00\x02\x01");
+        msg
+    }
+
+    // Exercises the width of the name column, which must fit a name printed
+    // with escapes. Simulates a name that holds a dot, a space, a zero byte
+    // and a double quote inside one label, first as the question name and
+    // then as the owner name of a record.
+    #[test]
+    fn name_width_fits_escaped_name() {
+        // the escaped name prints as below, followed by two columns of space
+        let printed = r#"a\.b\032c\000\".example."#;
+        for (qname, owner) in [(ESCAPED, PLAIN), (PLAIN, ESCAPED)] {
+            // compute the column widths of the response
+            let (sizes, _) =
+                Output::scan_message(&response(qname, owner)).expect("failed to scan the message");
+            assert_eq!(sizes.name, printed.len() + 2);
+        }
+    }
+}
