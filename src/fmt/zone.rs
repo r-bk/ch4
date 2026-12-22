@@ -6,7 +6,6 @@ use anyhow::{Result, bail};
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
     message::{Header, RCode, RecordsSection, reader::MessageReader},
-    names::InlineName,
     records::{Opt, Type, data::*},
 };
 use std::{
@@ -75,17 +74,17 @@ impl<'a, 'b> Output<'a, 'b> {
         let mut mr = MessageReader::new(msg)?;
         mr.header()?;
         let q = mr.the_question()?;
-        sizes.name = sizes.name.max(q.qname.len());
+        sizes.name = sizes.name.max(q.qname.text_len());
         sizes.rclass = sizes.rclass.max(fmt_size!(q.qclass, buf));
         sizes.rtype = sizes.rtype.max(fmt_size!(q.qtype, buf));
 
         while mr.has_records() {
-            let header = mr.record_header::<InlineName>()?;
+            let header = mr.record_header()?;
 
             if header.section() == RecordsSection::Additional && header.rtype() == Type::OPT {
                 opt = Some(mr.opt_record(header.marker())?);
             } else {
-                sizes.name = sizes.name.max(header.name().len());
+                sizes.name = sizes.name.max(header.name().text_len());
                 sizes.rclass = sizes.rclass.max(fmt_size!(header.rclass(), buf));
                 sizes.rtype = sizes.rtype.max(fmt_size!(header.rtype(), buf));
                 sizes.ttl = sizes.ttl.max(fmt_size!(header.ttl(), buf));
@@ -175,7 +174,7 @@ impl<'a, 'b> Output<'a, 'b> {
         let mut section = None;
 
         while mr.has_records() {
-            let rec_header = mr.record_header::<InlineName>()?;
+            let rec_header = mr.record_header()?;
             let sec = rec_header.section();
 
             if section != Some(sec) {
