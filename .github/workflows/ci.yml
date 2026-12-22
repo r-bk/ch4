@@ -67,7 +67,7 @@ jobs:
         run: cargo test --no-default-features --features ${{ matrix.feature }}
 
       - name: lint ch4
-        run: cargo clippy --no-default-features --features ${{ matrix.feature }} -- -D warnings
+        run: cargo clippy --all-targets --no-default-features --features ${{ matrix.feature }} -- -D warnings
 
   no-rustfmt:
     runs-on: ubuntu-latest
