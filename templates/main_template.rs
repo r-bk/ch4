@@ -4,15 +4,10 @@ use quote::quote;
 pub fn render(is_async: bool) -> TokenStream {
     let client_import = if is_async {
         quote! {
-            cfg_if::cfg_if! {
-                if #[cfg(feature = "net-tokio")] {
-                    use rsdns::clients::tokio::Client;
-                } else if #[cfg(feature = "net-smol")] {
-                    use rsdns::clients::smol::Client;
-                } else {
-                    compile_error!("One of the async net features must be enabled!!!");
-                }
-            }
+            #[cfg(feature = "net-tokio")]
+            use rsdns::clients::tokio::Client;
+            #[cfg(feature = "net-smol")]
+            use rsdns::clients::smol::Client;
         }
     } else {
         quote! {
