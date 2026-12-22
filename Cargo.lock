@@ -276,7 +276,6 @@ dependencies = [
  "anyhow",
  "base64",
  "built",
- "cfg-if",
  "clap",
  "jiff",
  "prettyplease 0.3.0",
