@@ -27,6 +27,17 @@ fn write_text<W: Write>(w: &mut W, text: &[u8]) -> Result<()> {
     Ok(())
 }
 
+fn write_tag<W: Write>(w: &mut W, tag: &[u8]) -> Result<()> {
+    for &b in tag {
+        match b {
+            b'"' | b'\\' | b'@' | b';' => write!(w, "\\{}", b as char)?,
+            0x21..=0x7e => w.write_char(b as char)?,
+            _ => write!(w, "\\{b:03}")?,
+        }
+    }
+    Ok(())
+}
+
 pub trait RDataFormatter<W: Write, D: data::RData> {
     fn fmt(w: &mut W, d: &D) -> Result<()>;
 }
@@ -118,6 +129,21 @@ impl<W: Write> RDataFormatter<W, data::Srv> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Spf> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Spf) -> Result<()> {
+        write_text(w, &d.text)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Caa> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Caa) -> Result<()> {
+        write!(w, "{} ", d.flags)?;
+        write_tag(w, &d.tag)?;
+        w.write_char(' ')?;
+        write_text(w, &d.value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,5 +199,53 @@ mod tests {
             os: b"Linux\n".to_vec(),
         };
         assert_eq!(fmt(&hinfo), r#""x86\"64" "Linux\010""#);
+    }
+
+    // Exercises SPF, whose text is escaped as TXT text is.
+    #[test]
+    fn spf_escapes_like_txt() {
+        // format a record whose text holds double quotes and ends with ESC,
+        // and compare with dig
+        let spf = data::Spf {
+            text: b"v=spf1 \"x\" -all\x1b".to_vec(),
+        };
+        assert_eq!(fmt(&spf), r#""v=spf1 \"x\" -all\027""#);
+    }
+
+    // Exercises CAA, printed as dig does: the flags, the tag without quotes
+    // and the value in quotes. Simulates records with plain and with hostile
+    // tags and values.
+    #[test]
+    fn caa_prints_like_dig() {
+        let cases: [(u8, &[u8], &[u8], &str); 4] = [
+            // a plain issue record
+            (
+                0,
+                b"issue",
+                b"letsencrypt.org",
+                r#"0 issue "letsencrypt.org""#,
+            ),
+            // the Issuer Critical flag and a value with a double quote
+            (
+                128,
+                b"iodef",
+                b"mailto:a\"b@example.com",
+                r#"128 iodef "mailto:a\"b@example.com""#,
+            ),
+            // a tag with the characters that dig escapes outside quotes: a
+            // double quote, a backslash, @, ;, a space and a zero byte
+            (0, b"a\"\\@; \x00", b"", r#"0 a\"\\\@\;\032\000 """#),
+            // a value with a terminal escape sequence and a byte past ASCII
+            (0, b"issue", b"\x1b[2J\xff", r#"0 issue "\027[2J\255""#),
+        ];
+        for (flags, tag, value, printed) in cases {
+            // format a record of the case and compare with dig
+            let caa = data::Caa {
+                flags,
+                tag: tag.to_vec(),
+                value: value.to_vec(),
+            };
+            assert_eq!(fmt(&caa), printed);
+        }
     }
 }

@@ -249,6 +249,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let srv = mr.record_data::<Srv>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &srv)?;
                 }
+                Type::SPF => {
+                    let spf = mr.record_data::<Spf>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &spf)?;
+                }
+                Type::CAA => {
+                    let caa = mr.record_data::<Caa>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &caa)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
