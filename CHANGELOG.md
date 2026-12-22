@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - print `no nameservers` and exit with 1, rather than panic, when a query
   names no `@server` and the system lists no DNS servers, e.g. with an
   `/etc/resolv.conf` without a `nameserver` line.
+- print TXT and HINFO text with special characters escaped as *dig* does: a
+  byte outside printable ASCII as `\DDD`, and a backslash before `"` and `\`.
+  A server can no longer send terminal control sequences through a TXT record,
+  and text that is not UTF-8 no longer prints as `__CH4_NON_UTF8_STRING__`.
+  UTF-8 text is escaped too, e.g. `caf\195\169`.
 
 ## [0.21.0] - 2026-12-20
 
