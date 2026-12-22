@@ -1,6 +1,6 @@
+use proc_macro2::TokenStream;
 use std::{env, path::Path};
 use sysinfo::{CpuRefreshKind, RefreshKind, System};
-use zyn::TokenStream;
 
 #[path = "templates/main_template.rs"]
 mod main_template;

@@ -1,13 +1,9 @@
-use zyn::TokenStream;
+use proc_macro2::TokenStream;
+use quote::quote;
 
 pub fn render(is_async: bool) -> TokenStream {
-    zyn::zyn! {
-        use crate::{args::Args, fmt::Format};
-        use anyhow::Result;
-        use rsdns::records::Class;
-        use std::time::SystemTime;
-
-        @if (is_async) {
+    let client_import = if is_async {
+        quote! {
             cfg_if::cfg_if! {
                 if #[cfg(feature = "net-tokio")] {
                     use rsdns::clients::tokio::Client;
@@ -18,11 +14,23 @@ pub fn render(is_async: bool) -> TokenStream {
                 }
             }
         }
-        @else {
+    } else {
+        quote! {
             use rsdns::clients::std::Client;
         }
+    };
+    let async_kw = is_async.then(|| quote!(async));
+    let await_kw = is_async.then(|| quote!(.await));
 
-        pub @if (is_async) { async } fn main() -> Result<()> {
+    quote! {
+        use crate::{args::Args, fmt::Format};
+        use anyhow::Result;
+        use rsdns::records::Class;
+        use std::time::SystemTime;
+
+        #client_import
+
+        pub #async_kw fn main() -> Result<()> {
             let mut buf = [0u8; u16::MAX as usize];
 
             let args = Args::get()?;
@@ -31,12 +39,12 @@ pub fn render(is_async: bool) -> TokenStream {
                 return format.read();
             }
 
-            let mut client = Client::new(args.config.clone()) @if (is_async) { .await } ?;
+            let mut client = Client::new(args.config.clone()) #await_kw ?;
 
             for qname in args.qnames.iter() {
                 let now = SystemTime::now();
                 let size = client
-                    .query_raw(qname, args.qtype(), Class::IN, &mut buf) @if (is_async) { .await } ?;
+                    .query_raw(qname, args.qtype(), Class::IN, &mut buf) #await_kw ?;
                 let elapsed = now.elapsed().expect("time failed");
                 format.add(
                     Some(qname),
@@ -53,5 +61,4 @@ pub fn render(is_async: bool) -> TokenStream {
             Ok(())
         }
     }
-    .into()
 }

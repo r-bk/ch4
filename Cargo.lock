@@ -280,6 +280,8 @@ dependencies = [
  "clap",
  "jiff",
  "prettyplease 0.3.0",
+ "proc-macro2",
+ "quote",
  "rsdns",
  "serde",
  "serde_json",
@@ -288,7 +290,6 @@ dependencies = [
  "sysinfo",
  "tokio",
  "windows 0.101.0",
- "zyn",
 ]
 
 [[package]]
