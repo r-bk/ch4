@@ -23,18 +23,17 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
             }
         }
 
-        let block_size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>() as u32;
-        let new_capacity = buf_size + block_size;
-        let mut buf = Vec::<u8>::with_capacity(new_capacity as usize);
+        let block_size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
+        let mut buf = Vec::<IP_ADAPTER_ADDRESSES_LH>::with_capacity(
+            (buf_size as usize).div_ceil(block_size) + 1,
+        );
 
-        let (prefix, body, _) = buf.align_to_mut::<IP_ADAPTER_ADDRESSES_LH>();
-
-        let mut buf_size = new_capacity - prefix.len() as u32;
+        let mut buf_size = (buf.capacity() * block_size) as u32;
         let error = GetAdaptersAddresses(
             AF_UNSPEC.0.into(),
             flags,
             None,
-            Some(body.as_mut_ptr()),
+            Some(buf.as_mut_ptr()),
             &mut buf_size,
         );
 
@@ -46,7 +45,7 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
         }
 
         let mut ans = Vec::new();
-        let mut p_adapter = body.as_mut_ptr();
+        let mut p_adapter = buf.as_mut_ptr();
         while !p_adapter.is_null() {
             let adapter_dns_servers = get_adapter_dns_servers(&*p_adapter);
             for sa in &adapter_dns_servers {
