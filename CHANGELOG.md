@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A server can no longer send terminal control sequences through a TXT record,
   and text that is not UTF-8 no longer prints as `__CH4_NON_UTF8_STRING__`.
   UTF-8 text is escaped too, e.g. `caf\195\169`.
+- remove undefined behaviour from reading the DNS servers of Windows, which
+  `--list-nameservers` prints and a query without `@server` uses.
 
 ## [0.21.0] - 2026-12-20
 
