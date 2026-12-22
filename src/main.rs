@@ -25,35 +25,36 @@ mod std_main {
 pub(crate) mod args;
 pub(crate) mod fmt;
 
-cfg_if::cfg_if! {
-    if #[cfg(feature = "net-tokio")] {
-        #[tokio::main(flavor = "current_thread")]
-        async fn main() -> Result<()> {
-            async_main::main().await
-        }
-    } else if #[cfg(feature = "net-smol")] {
-        fn main() -> Result<()> {
-            smol::block_on(async {
-                async_main::main().await
-            })
-        }
-    } else if #[cfg(feature = "net-std")] {
-        fn main() -> Result<()> {
-            std_main::main()
-        }
-    } else {
-        compile_error!("One of the net features must be enabled!!!");
-    }
+#[cfg(not(any(feature = "net-tokio", feature = "net-smol", feature = "net-std")))]
+compile_error!("One of the net features must be enabled!!!");
+
+#[cfg(feature = "net-tokio")]
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<()> {
+    async_main::main().await
 }
 
+#[cfg(feature = "net-smol")]
+fn main() -> Result<()> {
+    smol::block_on(async { async_main::main().await })
+}
+
+#[cfg(feature = "net-std")]
+fn main() -> Result<()> {
+    std_main::main()
+}
+
+#[cfg(unix)]
 pub fn os_nameservers() -> Result<Vec<std::net::IpAddr>> {
-    cfg_if::cfg_if! {
-        if #[cfg(unix)] {
-            uni::get_dns_servers()
-        } else if #[cfg(windows)] {
-            win::get_dns_servers()
-        } else {
-            Ok(Vec::new())
-        }
-    }
+    uni::get_dns_servers()
+}
+
+#[cfg(windows)]
+pub fn os_nameservers() -> Result<Vec<std::net::IpAddr>> {
+    win::get_dns_servers()
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn os_nameservers() -> Result<Vec<std::net::IpAddr>> {
+    Ok(Vec::new())
 }
