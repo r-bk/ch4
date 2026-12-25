@@ -15,6 +15,7 @@ ch4 is a DNS client tool in the spirit of dig: it sends queries with
 | `src/`                                  | the tool                                           |
 | `src/fmt/`                              | the output: zone, `+short`, `+rust`, `--save`      |
 | `templates/`, `build.rs`                | the code of `main`, generated at build             |
+| `tighterror.kdl`                        | the errors, generated at build                     |
 | `dep/rsdns`                             | rsdns as a submodule                               |
 | `.github/workflows/ci.yml`              | the CI, on every pull request and on `main`        |
 | `.github/workflows/ci-custom-rsdns.yml` | the CI against `dep/rsdns`, on `*_custom` branches |
@@ -65,6 +66,11 @@ oldest supported Rust, and runs cargo-deny.
   escapes. Compare new output with dig's.
 - `build.rs` generates `main` from `templates/`, once async and once sync.
   Edit the template, never the generated code.
+- `build.rs` generates the errors from `tighterror.kdl` with
+  [tighterror](https://docs.rs/tighterror). Every category and error sets its
+  `num`, which `explicit-layout` checks. A new error takes a `num` above
+  every number used so far in its category, a new category one above every
+  category number, and the number of a removed one is never reused.
 - The oldest supported Rust is the `rust-version` in `Cargo.toml`, and the CI
   builds and tests on it. Use no language or library feature newer than it.
   Raising it is a commit of its own, with a changelog entry.
@@ -124,6 +130,7 @@ The title is `topic: subject`.
   | `args`, `fmt`, `fmt/zone`,... | the module of that name under `src/`     |
   | `ch4`                         | a change across the modules of `src/`    |
   | `build`                       | `build.rs` and `templates/`              |
+  | `errors`                      | `src/errors.rs` and `tighterror.kdl`     |
   | `dep`                         | the `dep/rsdns` submodule alone          |
   | `cargo`                       | manifests, `Cargo.lock` and dependencies |
   | `deny`                        | `deny.toml`                              |
