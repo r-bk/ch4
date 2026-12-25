@@ -18,8 +18,7 @@ pub fn render(is_async: bool) -> TokenStream {
     let await_kw = is_async.then(|| quote!(.await));
 
     quote! {
-        use crate::{args::Args, fmt::Format};
-        use anyhow::Result;
+        use crate::{args::Args, errors::Result, fmt::Format};
         use rsdns::records::Class;
         use std::time::SystemTime;
 

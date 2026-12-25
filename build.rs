@@ -5,11 +5,12 @@ use sysinfo::{CpuRefreshKind, RefreshKind, System};
 #[path = "templates/main_template.rs"]
 mod main_template;
 
-fn main() {
+fn main() -> Result<(), tighterror_build::errors::TbError> {
     built::write_built_file().expect("built failed");
     gen_ch4_version();
     export_sysinfo();
     write_main();
+    tighterror_build::build()
 }
 
 fn export_sysinfo() {

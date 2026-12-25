@@ -282,7 +282,6 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "ch4"
 version = "0.22.0"
 dependencies = [
- "anyhow",
  "base64",
  "built",
  "clap",
@@ -296,6 +295,8 @@ dependencies = [
  "smol",
  "syn 3.0.10",
  "sysinfo",
+ "tighterror",
+ "tighterror-build",
  "tokio",
  "windows 0.101.0",
 ]

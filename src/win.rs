@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use crate::errors::{Result, kind};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use windows::Win32::{
@@ -22,9 +22,7 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
 
     match WIN32_ERROR(error) {
         ERROR_BUFFER_OVERFLOW => {}
-        e => {
-            bail!("GetAdaptersAddresses#1 failed: {e:?}");
-        }
+        _ => return kind::GET_ADAPTERS_ADDRESSES.into(),
     }
 
     let block_size = std::mem::size_of::<IP_ADAPTER_ADDRESSES_LH>();
@@ -46,9 +44,7 @@ pub fn get_dns_servers() -> Result<Vec<IpAddr>> {
 
     match WIN32_ERROR(error) {
         NO_ERROR => {}
-        e => {
-            bail!("GetAdaptersAddresses#2 failed: {e:?}");
-        }
+        _ => return kind::GET_ADAPTERS_ADDRESSES.into(),
     }
 
     let mut ans = Vec::new();

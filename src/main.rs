@@ -1,4 +1,5 @@
-use anyhow::Result;
+use errors::Result;
+use std::{io::Write, process::ExitCode};
 
 #[cfg(windows)]
 pub(crate) mod win;
@@ -23,6 +24,7 @@ mod std_main {
 }
 
 pub(crate) mod args;
+pub(crate) mod errors;
 pub(crate) mod fmt;
 
 #[cfg(not(any(feature = "net-tokio", feature = "net-smol", feature = "net-std")))]
@@ -30,18 +32,28 @@ compile_error!("One of the net features must be enabled!!!");
 
 #[cfg(feature = "net-tokio")]
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<()> {
-    async_main::main().await
+async fn main() -> ExitCode {
+    exit_code(async_main::main().await)
 }
 
 #[cfg(feature = "net-smol")]
-fn main() -> Result<()> {
-    smol::block_on(async { async_main::main().await })
+fn main() -> ExitCode {
+    exit_code(smol::block_on(async { async_main::main().await }))
 }
 
 #[cfg(feature = "net-std")]
-fn main() -> Result<()> {
-    std_main::main()
+fn main() -> ExitCode {
+    exit_code(std_main::main())
+}
+
+fn exit_code(res: Result<()>) -> ExitCode {
+    match res {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "Error: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(unix)]
