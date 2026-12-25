@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it cannot print, e.g. `ANY` or `TYPE300`, without the type
 - print `GetAdaptersAddresses failed` when `--list-nameservers` fails on
   Windows, without the Win32 error code
+- no longer print a backtrace after an error when `RUST_BACKTRACE` is set
 
 ## [0.22.0] - 2026-12-22
 
