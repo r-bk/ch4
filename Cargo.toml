@@ -9,7 +9,7 @@ keywords = ["dns", "dig", "resolver"]
 categories = ["command-line-utilities"]
 repository = "https://github.com/r-bk/ch4"
 exclude = [".git*", "AGENTS.md", "Makefile.toml"]
-rust-version = "1.88"
+rust-version = "1.95"
 
 [features]
 default = ["net-tokio"]
