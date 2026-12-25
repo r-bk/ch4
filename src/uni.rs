@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::errors::Result;
 use std::{
     io::{BufRead, BufReader},
     net::IpAddr,

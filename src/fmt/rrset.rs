@@ -1,5 +1,7 @@
-use crate::fmt::rdata::{RDataFmt, RDataFormatter};
-use anyhow::Result;
+use crate::{
+    errors::Result,
+    fmt::rdata::{RDataFmt, RDataFormatter},
+};
 use rsdns::records::{RecordSet, data::RData};
 use std::fmt::Write;
 

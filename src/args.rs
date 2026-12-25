@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::errors::Result;
 use clap::Parser;
 use rsdns::{
     clients::{ClientConfig, EDns, ProtocolStrategy, Recursion},

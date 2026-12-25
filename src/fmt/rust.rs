@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::errors::Result;
 use rsdns::records::Type;
 use std::fmt::Write;
 

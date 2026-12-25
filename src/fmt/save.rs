@@ -1,4 +1,4 @@
-use anyhow::Result;
+use crate::errors::Result;
 use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
 use jiff::Timestamp;
 use rsdns::records::Type;

@@ -1,0 +1,30 @@
+module errors {
+    spec {
+        explicit-layout #true
+        repr u32
+        variant-bits 16
+    }
+    category Rsdns num=0 {
+        spec {
+            wrap-error-type rsdns::errors::Error
+            wrap-kind-type rsdns::errors::ErrorKind
+        }
+    }
+    category Io num=1 {
+        spec { io-error #true }
+    }
+    category Output num=2 {
+        error INVALID_QTYPE num=1 display="invalid qtype"
+        error UNSUPPORTED_QTYPE num=2 display="unsupported qtype"
+        error NO_OPT_RECORD num=3 display="no opt record present"
+        error FORMAT num=4 display="failed to format the output"
+    }
+    category Json num=3 {
+        error JSON_SYNTAX num=1 display="the file is not valid JSON"
+        error JSON_DATA num=2 display="the file holds unexpected JSON data"
+        error JSON_EOF num=3 display="the file ends before its JSON does"
+    }
+    category Windows num=4 {
+        error GET_ADAPTERS_ADDRESSES num=1 display="GetAdaptersAddresses failed"
+    }
+}

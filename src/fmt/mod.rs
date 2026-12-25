@@ -10,9 +10,9 @@ mod zone;
 
 use crate::{
     args::{Args, OutputFormat},
+    errors::{Result, kind},
     fmt::save::EncodedMessage,
 };
-use anyhow::{Result, bail};
 use rdata::{RDataFmt, RDataFormatter};
 use rsdns::records::{
     RecordSet, Type,
@@ -108,12 +108,8 @@ impl<'a> Format<'a> {
             Type::SRV => Self::short_rrset::<data::Srv>(msg),
             Type::SPF => Self::short_rrset::<data::Spf>(msg),
             Type::CAA => Self::short_rrset::<data::Caa>(msg),
-            t if t.is_meta_type() => {
-                bail!("invalid qtype: {qtype}");
-            }
-            _ => {
-                bail!("unsupported qtype: {qtype}")
-            }
+            t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
+            _ => kind::UNSUPPORTED_QTYPE.into(),
         }
     }
 

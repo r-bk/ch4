@@ -1,8 +1,8 @@
 use crate::{
     args::Args,
+    errors::{Result, kind},
     fmt::rdata::{RDataFmt, RDataFormatter},
 };
-use anyhow::{Result, bail};
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
     message::{Header, RCode, RecordsSection, reader::MessageReader},
@@ -337,7 +337,7 @@ impl<'a, 'b> Output<'a, 'b> {
             )?;
             Ok(output)
         } else {
-            bail!("no opt record present");
+            kind::NO_OPT_RECORD.into()
         }
     }
 
