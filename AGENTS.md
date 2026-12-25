@@ -90,7 +90,7 @@ oldest supported Rust, and runs cargo-deny.
 
 ## Workflow
 
-- Every change goes through a pull request. Nothing is pushed to `master`
+- Every change goes through a pull request. Nothing is pushed to `main`
   directly.
 - Work on a branch named `<author>-<topic>`, for example `rbk-agents-md`, in
   a worktree of its own. Leave the primary checkout alone.
@@ -161,7 +161,7 @@ The title is `topic: subject`.
 - State every change of behaviour that a user can see: an option, the
   output, the exit status.
 - Justify every new dependency.
-- Mention a commit hash only when it is on `master`. Branch hashes change on
+- Mention a commit hash only when it is on `main`. Branch hashes change on
   rebase.
 - No trailers that credit tools or agents, such as Co-Authored-By.
 
