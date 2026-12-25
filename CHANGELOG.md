@@ -7,6 +7,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- bump the MSRV to `v1.95.0`
+- upgrade to `rsdns v0.27.0`
+- print the text of a network error, e.g. `connection refused`, instead of
+  `io error` followed by `Caused by:` and the error of the operating system.
+  A network error no longer shows the OS error code, and one that the Rust
+  standard library does not categorize prints only `other error`. With
+  `--bind-device`, an interface that does not exist prints
+  `failed to bind the socket to the interface`.
+- no longer show the value that caused an error in a query name or in a
+  response, e.g. the length of a label that is too long.
+
 ## [0.22.0] - 2026-12-22
 
 ### Added
@@ -575,3 +590,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.20.0]: https://github.com/r-bk/ch4/compare/v0.19.0...v0.20.0
 [0.21.0]: https://github.com/r-bk/ch4/compare/v0.20.0...v0.21.0
 [0.22.0]: https://github.com/r-bk/ch4/compare/v0.21.0...v0.22.0
+[Unreleased]: https://github.com/r-bk/ch4/compare/v0.22.0...HEAD
