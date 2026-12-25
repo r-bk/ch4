@@ -21,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `failed to bind the socket to the interface`.
 - no longer show the value that caused an error in a query name or in a
   response, e.g. the length of a label that is too long.
+- replace the `anyhow` dependency with `tighterror`
+- print a fixed text for an error of a file, e.g. `entity not found`
+  instead of `No such file or directory (os error 2)`, for the files of
+  `--read` and `--save` and the `/etc/resolv.conf` that
+  `--list-nameservers` reads. A file error that the Rust standard library
+  does not categorize prints only `other error`.
+- print `the file is not valid JSON`, `the file holds unexpected JSON data`
+  or `the file ends before its JSON does` for a `--read` file that is
+  broken, holds other data than saved responses, or is cut short, without
+  the line and column.
+- print `invalid qtype` or `unsupported qtype` for `+short` with a type that
+  it cannot print, e.g. `ANY` or `TYPE300`, without the type
+- print `GetAdaptersAddresses failed` when `--list-nameservers` fails on
+  Windows, without the Win32 error code
 
 ## [0.22.0] - 2026-12-22
 
