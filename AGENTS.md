@@ -16,7 +16,7 @@ ch4 is a DNS client tool in the spirit of dig: it sends queries with
 | `src/fmt/`                              | the output: zone, `+short`, `+rust`, `--save`      |
 | `templates/`, `build.rs`                | the code of `main`, generated at build             |
 | `dep/rsdns`                             | rsdns as a submodule                               |
-| `.github/workflows/ci.yml`              | the CI, on every pull request and on `master`      |
+| `.github/workflows/ci.yml`              | the CI, on every pull request and on `main`        |
 | `.github/workflows/ci-custom-rsdns.yml` | the CI against `dep/rsdns`, on `*_custom` branches |
 | `deny.toml`                             | dependency policy, checked by cargo-deny           |
 | `CHANGELOG.md`                          | what each release changes, for users               |
