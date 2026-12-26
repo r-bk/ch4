@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Until now such a response was printed or failed with another error.
 - skip a UDP datagram that has the ID and the question of the query but is a
   query itself, e.g. the query sent back, and wait for the answer.
-- with `+short`, fail on a response whose CNAME record has data shorter or
+- with `+short`, fail when a CNAME record that it follows has data shorter or
   longer than its name, e.g. with `cursor window error`. Until now `+short`
   followed such a record.
 - with the `net-std` feature, resend a UDP query whose timeout ends while a
