@@ -56,7 +56,7 @@ syn = { version = "3.0.0", default-features = false, features = [
     "parsing",
     "full",
 ] }
-sysinfo = "0.38.4"
+sysinfo = "0.40.5"
 tighterror-build = "0.1.3"
 
 [lints.clippy]
