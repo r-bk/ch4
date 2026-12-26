@@ -29,21 +29,9 @@ jobs:
         runs_on:
           - ubuntu-latest
           - windows-latest
-        feature:
-          - net-std
-          - net-tokio
-          - net-smol
-          - default
-        include:
-          - runs_on: ubuntu-latest
-            feature: net-tokio,socket2
-            rust: stable
-          - runs_on: ubuntu-latest
-            feature: net-tokio,socket2
-            rust: beta
-          - runs_on: ubuntu-latest
-            feature: net-tokio,socket2
-            rust: 1.95.0 # MSRV
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,24 +42,60 @@ jobs:
           toolchain: ${{ matrix.rust }}
           components: clippy
 
-      - name: build ch4
-        run: cargo build --no-default-features --features ${{ matrix.feature }}
-
-      - name: show ch4 info
+      - name: default
+        if: ${{ !cancelled() }}
         env:
-          RUST_BACKTRACE: "full"
-        run: cargo run --no-default-features --features ${{ matrix.feature }} -- --info
+          RUST_BACKTRACE: full
+        run: |
+          cargo build --no-default-features --features default
+          cargo run --no-default-features --features default -- --info
+          cargo run --no-default-features --features default -- --list-nameservers
+          cargo test --no-default-features --features default
+          cargo clippy --all-targets --no-default-features --features default -- -D warnings
 
-      - name: ch4 list nameservers
+      - name: net-std
+        if: ${{ !cancelled() }}
         env:
-          RUST_BACKTRACE: "full"
-        run: cargo run --no-default-features --features ${{ matrix.feature }} -- --list-nameservers
+          RUST_BACKTRACE: full
+        run: |
+          cargo build --no-default-features --features net-std
+          cargo run --no-default-features --features net-std -- --info
+          cargo run --no-default-features --features net-std -- --list-nameservers
+          cargo test --no-default-features --features net-std
+          cargo clippy --all-targets --no-default-features --features net-std -- -D warnings
 
-      - name: test ch4
-        run: cargo test --no-default-features --features ${{ matrix.feature }}
+      - name: net-tokio
+        if: ${{ !cancelled() }}
+        env:
+          RUST_BACKTRACE: full
+        run: |
+          cargo build --no-default-features --features net-tokio
+          cargo run --no-default-features --features net-tokio -- --info
+          cargo run --no-default-features --features net-tokio -- --list-nameservers
+          cargo test --no-default-features --features net-tokio
+          cargo clippy --all-targets --no-default-features --features net-tokio -- -D warnings
 
-      - name: lint ch4
-        run: cargo clippy --all-targets --no-default-features --features ${{ matrix.feature }} -- -D warnings
+      - name: net-tokio,socket2
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        env:
+          RUST_BACKTRACE: full
+        run: |
+          cargo build --no-default-features --features net-tokio,socket2
+          cargo run --no-default-features --features net-tokio,socket2 -- --info
+          cargo run --no-default-features --features net-tokio,socket2 -- --list-nameservers
+          cargo test --no-default-features --features net-tokio,socket2
+          cargo clippy --all-targets --no-default-features --features net-tokio,socket2 -- -D warnings
+
+      - name: net-smol
+        if: ${{ !cancelled() }}
+        env:
+          RUST_BACKTRACE: full
+        run: |
+          cargo build --no-default-features --features net-smol
+          cargo run --no-default-features --features net-smol -- --info
+          cargo run --no-default-features --features net-smol -- --list-nameservers
+          cargo test --no-default-features --features net-smol
+          cargo clippy --all-targets --no-default-features --features net-smol -- -D warnings
 
   common-ci:
     runs-on: ubuntu-latest
