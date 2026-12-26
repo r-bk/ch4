@@ -12,6 +12,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - upgrade to `tighterror v0.1.3`
+- upgrade to `rsdns v0.28.0`
+
+### Fixed
+
+- print `response does not answer the query` and exit with 1 for a TCP
+  response whose ID or question differs from the query, that is a query
+  itself, that has more than one question, or that cannot be read that far.
+  Until now such a response was printed or failed with another error.
+- skip a UDP datagram that has the ID and the question of the query but is a
+  query itself, e.g. the query sent back, and wait for the answer.
+- with `+short`, fail on a response whose CNAME record has data shorter or
+  longer than its name, e.g. with `cursor window error`. Until now `+short`
+  followed such a record.
+- with the `net-std` feature, resend a UDP query whose timeout ends while a
+  datagram for another query arrives, rather than fail with
+  `invalid input parameter`.
 
 ## [0.23.0] - 2026-12-26
 
