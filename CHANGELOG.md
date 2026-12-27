@@ -13,15 +13,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - print `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB` and `HTTPS` records as *dig*
   does, also with `+short`.
+- `+[no]adflag` and `+[no]cdflag` set or clear the AD and CD flags in the
+  query, as in dig.
 
 ### Changed
 
 - upgrade to `rsdns v0.29.0`
+- set the AD flag in queries by default, as dig does, so that a validating
+  resolver tells in its response whether it validated the answer. Use
+  `+noadflag` to clear it.
 - read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb` and `https` as query types, as
   dig does. Until now they were read as query names.
 - print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB` and `HTTPS` types by name,
   such as `HTTPS` instead of `TYPE65`. Files written by `--save` name these
   types too, and older versions of ch4 read no query type from them.
+
+### Fixed
+
+- print the `ad` and `cd` flags of the response header, as dig does. Until now
+  ch4 left them out.
+- print the DO flag of the `OPT` record as `do`, as dig does, rather than `d0`.
 
 ## [0.23.1] - 2026-12-26
 
