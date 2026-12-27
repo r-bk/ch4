@@ -349,7 +349,7 @@ impl<'a, 'b> Output<'a, 'b> {
         if let Some(ref opt) = self.opt {
             let mut flags = "";
             if opt.dnssec_ok() {
-                flags = " d0";
+                flags = " do";
             }
             writeln!(&mut output, ";; OPT PSEUDOSECTION:")?;
             writeln!(
@@ -385,6 +385,7 @@ impl<'a, 'b> Output<'a, 'b> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::Parser;
 
     const PLAIN: &[u8] = b"\x07example\x00";
     const ESCAPED: &[u8] = b"\x07a.b c\x00\"\x07example\x00";
@@ -417,6 +418,33 @@ mod tests {
             let (sizes, _) =
                 Output::scan_message(&response(qname, owner)).expect("failed to scan the message");
             assert_eq!(sizes.name, printed.len() + 2);
+        }
+    }
+
+    // Exercises the flags of the OPT pseudosection, which dig prints as "do"
+    // when the DO flag is set. Simulates a response with an OPT record that
+    // sets the DO flag and one that does not.
+    #[test]
+    fn opt_prints_do_flag() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        for (ttl, flags) in [(b"\x00\x00\x80\x00", " do"), (b"\x00\x00\x00\x00", "")] {
+            // a response to example. A with an OPT record of UDP size 1232 and
+            // the TTL field ttl, which holds the DO flag
+            let mut msg = response(PLAIN, PLAIN);
+            msg[11] = 1;
+            msg.extend_from_slice(b"\x00\x00\x29\x04\xd0");
+            msg.extend_from_slice(ttl);
+            msg.extend_from_slice(b"\x00\x00");
+
+            // the pseudosection names the flag only when it is set
+            let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+            let opt = output
+                .format_opt()
+                .expect("failed to format the OPT record");
+            assert_eq!(
+                opt,
+                format!(";; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:{flags}; udp: 1232\n")
+            );
         }
     }
 }
