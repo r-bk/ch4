@@ -187,6 +187,19 @@ impl<W: Write> RDataFormatter<W, data::Tlsa> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Naptr> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Naptr) -> Result<()> {
+        write!(w, "{} {} ", d.order, d.preference)?;
+        write_text(w, &d.flags)?;
+        w.write_char(' ')?;
+        write_text(w, &d.services)?;
+        w.write_char(' ')?;
+        write_text(w, &d.regexp)?;
+        write!(w, " {}", d.replacement)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -434,6 +447,66 @@ mod tests {
                 association_data,
             };
             assert_eq!(fmt(&tlsa), printed);
+        }
+    }
+
+    // Exercises NAPTR, printed as dig does: the order and the preference,
+    // the flags, the services and the regular expression in quotes and
+    // escaped as TXT text is, and the replacement name. Simulates strings
+    // that a server controls.
+    #[test]
+    fn naptr_prints_like_dig() {
+        let naptr =
+            |order, preference, flags: &[u8], services: &[u8], regexp: &[u8], name: &str| {
+                data::Naptr {
+                    order,
+                    preference,
+                    flags: flags.to_vec(),
+                    services: services.to_vec(),
+                    regexp: regexp.to_vec(),
+                    replacement: name.parse().expect("failed to parse the name"),
+                }
+            };
+        let cases = [
+            // an ENUM record with a regular expression and the root name
+            (
+                naptr(
+                    100,
+                    10,
+                    b"u",
+                    b"E2U+sip",
+                    b"!^.*$!sip:info@example.com!",
+                    ".",
+                ),
+                r#"100 10 "u" "E2U+sip" "!^.*$!sip:info@example.com!" ."#,
+            ),
+            // a record that points to an SRV name
+            (
+                naptr(5, 100, b"s", b"SIPS+D2T", b"", "_sips._tcp.example.com."),
+                r#"5 100 "s" "SIPS+D2T" "" _sips._tcp.example.com."#,
+            ),
+            // services and a regular expression with a backslash, a double
+            // quote, a space, a semicolon and bytes outside printable ASCII
+            (
+                naptr(
+                    1,
+                    2,
+                    b"s",
+                    b"c\\d e;f\"g\x01\xff",
+                    b"!^(.*)$!sip:\\1@a\"b c\x01!",
+                    ".",
+                ),
+                r#"1 2 "s" "c\\d e;f\"g\001\255" "!^(.*)$!sip:\\1@a\"b c\001!" ."#,
+            ),
+            // empty strings
+            (
+                naptr(0, 0, b"", b"", b"", "example.com."),
+                r#"0 0 "" "" "" example.com."#,
+            ),
+        ];
+        for (naptr, printed) in cases {
+            // format the record of the case and compare with dig
+            assert_eq!(fmt(&naptr), printed);
         }
     }
 }
