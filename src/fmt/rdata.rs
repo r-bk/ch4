@@ -410,7 +410,7 @@ mod tests {
         for (flags, tag, value, printed) in cases {
             // format a record of the case and compare with dig
             let caa = data::Caa {
-                flags,
+                flags: flags.into(),
                 tag: tag.to_vec(),
                 value: value.to_vec(),
             };
