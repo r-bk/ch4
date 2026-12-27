@@ -14,8 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - print `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB`, `HTTPS`, `DNSKEY`, `CDNSKEY`,
   `RRSIG`, `NSEC`, `NSEC3`, `NSEC3PARAM` and `CDS` records as *dig* does, also
   with `+short`.
-- `+[no]adflag` and `+[no]cdflag` set or clear the AD and CD flags in the
-  query, as in dig.
+- `+[no]adflag`, `+[no]cdflag`, `+[no]dnssec` and `+[no]coflag` set or clear
+  the AD, CD, DO and CO flags in the query, as in dig. `+dnssec` asks for the
+  DNSSEC records of the answer, such as its `RRSIG` records, and enables EDNS
+  even with `+noedns`. Unlike dig, `+short` prints no `RRSIG` records. With
+  `+dnssec`, a server with compact denial of existence answers a name that
+  does not exist with `NOERROR`, and `+coflag` asks it for `NXDOMAIN`.
+  `+coflag` takes no effect without EDNS.
 
 ### Changed
 
@@ -33,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- print the `ad` and `cd` flags of the response header, as dig does. Until now
-  ch4 left them out.
+- print the `ad` and `cd` flags of the response header and the `co` flag of
+  the `OPT` record, as dig does. Until now ch4 left them out.
 - print the DO flag of the `OPT` record as `do`, as dig does, rather than `d0`.
 - fail at once on a response without a question that reports `FORMERR` or
   `NOTIMP`, such as the one systemd-resolved sends to an `RRSIG` query, rather
