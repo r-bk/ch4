@@ -114,6 +114,16 @@ pub struct Args {
     /// +[no]cdflag   - sets (clears) the CD flag in the query.
     ///                 The flag is clear by default.
     ///
+    /// +[no]dnssec   - sets (clears) the DO flag in the query, which asks
+    ///                 for the DNSSEC records of the answer.
+    ///                 Enables EDNS. The flag is clear by default.
+    ///
+    /// +[no]coflag   - sets (clears) the CO flag in the query, which asks
+    ///                 a server with compact denial for NXDOMAIN rather
+    ///                 than NOERROR when +dnssec is set.
+    ///                 Takes no effect without EDNS.
+    ///                 The flag is clear by default.
+    ///
     /// +[no]short    - enables (disables) short output.
     ///                 When enabled, only record data is printed,
     ///                 one record on a line.
@@ -232,6 +242,8 @@ impl Args {
         let mut recursion = Recursion::On;
         let mut authentic_data = true;
         let mut checking_disabled = false;
+        let mut dnssec_ok = false;
+        let mut compact_answers_ok = false;
         let mut qnames = Vec::new();
         let mut qtype = Type::A;
         let mut format = OutputFormat::Zone;
@@ -250,13 +262,23 @@ impl Args {
                 "+noadflag" => authentic_data = false,
                 "+cdflag" => checking_disabled = true,
                 "+nocdflag" => checking_disabled = false,
+                "+dnssec" => {
+                    dnssec_ok = true;
+                    edns_enabled = true
+                }
+                "+nodnssec" => dnssec_ok = false,
+                "+coflag" => compact_answers_ok = true,
+                "+nocoflag" => compact_answers_ok = false,
                 "+short" => format = OutputFormat::Short,
                 "+noshort" => format = OutputFormat::Zone,
                 "+rust" => format = OutputFormat::Rust,
                 "+norust" => format = OutputFormat::Zone,
                 "+gen" => format = OutputFormat::ZoneRfc3597,
                 "+nogen" => format = OutputFormat::Zone,
-                "+noedns" => edns_enabled = false,
+                "+noedns" => {
+                    edns_enabled = false;
+                    edns_version = 0
+                }
                 "+edns" => {
                     edns_enabled = true;
                     edns_version = 0
@@ -304,6 +326,7 @@ impl Args {
         };
         let nameserver = SocketAddr::from((addr, self.port));
 
+        let edns_enabled = edns_enabled || dnssec_ok;
         let edns = if edns_enabled {
             EDns::On {
                 version: edns_version,
@@ -319,6 +342,8 @@ impl Args {
             .set_recursion(recursion)
             .set_authentic_data(authentic_data)
             .set_checking_disabled(checking_disabled)
+            .set_dnssec_ok(dnssec_ok)
+            .set_compact_answers_ok(compact_answers_ok && edns_enabled)
             .set_query_timeout(if self.query_timeout > 0 {
                 Some(Duration::from_millis(self.query_timeout))
             } else {
@@ -389,5 +414,62 @@ mod tests {
         let conf = config(&["+noadflag", "+adflag", "+cdflag", "+nocdflag"]);
         assert!(conf.authentic_data());
         assert!(!conf.checking_disabled());
+    }
+
+    // Exercises the DO and CO flags of the query, which ch4 sets as dig does:
+    // on request only, with +dnssec enabling EDNS as it is read and keeping
+    // it on after a later +noedns, and with CO dropped when EDNS is off.
+    // Simulates command lines with and without the options, and with +noedns
+    // before and after them.
+    #[test]
+    fn edns_flags_follow_dig() {
+        let edns = |version| EDns::On {
+            version,
+            udp_payload_size: 4096,
+        };
+
+        // by default both flags are clear
+        let conf = config(&[]);
+        assert!(!conf.dnssec_ok());
+        assert!(!conf.compact_answers_ok());
+        assert_eq!(conf.edns(), edns(0));
+
+        // +dnssec and +coflag set both flags
+        let conf = config(&["+dnssec", "+coflag"]);
+        assert!(conf.dnssec_ok());
+        assert!(conf.compact_answers_ok());
+        assert_eq!(conf.edns(), edns(0));
+
+        // the last option of a flag wins
+        let conf = config(&["+dnssec", "+nodnssec", "+coflag", "+nocoflag"]);
+        assert!(!conf.dnssec_ok());
+        assert!(!conf.compact_answers_ok());
+
+        // +dnssec enables EDNS of version 0 whatever the order of +noedns
+        for opts in [
+            ["+edns=1", "+noedns", "+dnssec"],
+            ["+dnssec", "+edns=1", "+noedns"],
+        ] {
+            let conf = config(&opts);
+            assert!(conf.dnssec_ok());
+            assert_eq!(conf.edns(), edns(0));
+        }
+
+        // +dnssec enables EDNS as it is read, so that a later +nodnssec
+        // leaves EDNS on and +coflag sets the CO flag
+        let conf = config(&["+noedns", "+dnssec", "+nodnssec", "+coflag"]);
+        assert!(!conf.dnssec_ok());
+        assert!(conf.compact_answers_ok());
+        assert_eq!(conf.edns(), edns(0));
+
+        // +dnssec keeps the version of an EDNS that is on
+        let conf = config(&["+edns=1", "+dnssec"]);
+        assert!(conf.dnssec_ok());
+        assert_eq!(conf.edns(), edns(1));
+
+        // +coflag without EDNS leaves the flag clear and EDNS off
+        let conf = config(&["+noedns", "+coflag"]);
+        assert!(!conf.compact_answers_ok());
+        assert_eq!(conf.edns(), EDns::Off);
     }
 }
