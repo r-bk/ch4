@@ -108,6 +108,7 @@ impl<'a> Format<'a> {
             Type::SRV => Self::short_rrset::<data::Srv>(msg),
             Type::SPF => Self::short_rrset::<data::Spf>(msg),
             Type::CAA => Self::short_rrset::<data::Caa>(msg),
+            Type::DS => Self::short_rrset::<data::Ds>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
