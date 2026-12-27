@@ -116,6 +116,7 @@ impl<'a> Format<'a> {
             Type::HTTPS => Self::short_rrset::<data::Https>(msg),
             Type::DNSKEY => Self::short_rrset::<data::Dnskey>(msg),
             Type::CDNSKEY => Self::short_rrset::<data::Cdnskey>(msg),
+            Type::RRSIG => Self::short_rrset::<data::Rrsig>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
