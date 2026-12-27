@@ -7,6 +7,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- upgrade to `rsdns v0.29.0`
+- read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb` and `https` as query types, as
+  dig does. Until now they were read as query names. `+short` fails on them
+  with `unsupported qtype`.
+- print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB` and `HTTPS` types by name,
+  such as `HTTPS` instead of `TYPE65`. Their record data is still printed in
+  the generic form, such as `\# 4 01020304`. Files written by `--save` name
+  these types too, and older versions of ch4 read no query type from them.
+
 ## [0.23.1] - 2026-12-26
 
 ### Changed
@@ -629,3 +642,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.22.0]: https://github.com/r-bk/ch4/compare/v0.21.0...v0.22.0
 [0.23.0]: https://github.com/r-bk/ch4/compare/v0.22.0...v0.23.0
 [0.23.1]: https://github.com/r-bk/ch4/compare/v0.23.0...v0.23.1
+[Unreleased]: https://github.com/r-bk/ch4/compare/v0.23.1...HEAD
