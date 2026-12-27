@@ -11,17 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- print `DS` records as *dig* does, also with `+short`.
+- print `DS` and `SSHFP` records as *dig* does, also with `+short`.
 
 ### Changed
 
 - upgrade to `rsdns v0.29.0`
 - read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb` and `https` as query types, as
   dig does. Until now they were read as query names. `+short` fails on
-  `sshfp`, `tlsa`, `naptr`, `svcb` and `https` with `unsupported qtype`.
+  `tlsa`, `naptr`, `svcb` and `https` with `unsupported qtype`.
 - print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB` and `HTTPS` types by name,
-  such as `HTTPS` instead of `TYPE65`. The data of `SSHFP`, `TLSA`, `NAPTR`,
-  `SVCB` and `HTTPS` records is still printed in the generic form, such as
+  such as `HTTPS` instead of `TYPE65`. The data of `TLSA`, `NAPTR`, `SVCB`
+  and `HTTPS` records is still printed in the generic form, such as
   `\# 4 01020304`. Files written by `--save` name these types too, and older
   versions of ch4 read no query type from them.
 
