@@ -114,6 +114,8 @@ impl<'a> Format<'a> {
             Type::NAPTR => Self::short_rrset::<data::Naptr>(msg),
             Type::SVCB => Self::short_rrset::<data::Svcb>(msg),
             Type::HTTPS => Self::short_rrset::<data::Https>(msg),
+            Type::DNSKEY => Self::short_rrset::<data::Dnskey>(msg),
+            Type::CDNSKEY => Self::short_rrset::<data::Cdnskey>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
