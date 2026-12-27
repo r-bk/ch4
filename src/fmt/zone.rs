@@ -381,9 +381,12 @@ impl<'a, 'b> Output<'a, 'b> {
         let mut output = String::new();
 
         if let Some(ref opt) = self.opt {
-            let mut flags = "";
+            let mut flags = String::new();
             if opt.dnssec_ok() {
-                flags = " do";
+                flags.push_str(" do");
+            }
+            if opt.compact_answers_ok() {
+                flags.push_str(" co");
             }
             writeln!(&mut output, ";; OPT PSEUDOSECTION:")?;
             writeln!(
@@ -478,14 +481,20 @@ mod tests {
     }
 
     // Exercises the flags of the OPT pseudosection, which dig prints as "do"
-    // when the DO flag is set. Simulates a response with an OPT record that
-    // sets the DO flag and one that does not.
+    // and "co" when the DO and the CO flags are set. Simulates a response
+    // with an OPT record that sets either flag, both or none.
     #[test]
-    fn opt_prints_do_flag() {
+    fn opt_prints_do_and_co_flags() {
         let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
-        for (ttl, flags) in [(b"\x00\x00\x80\x00", " do"), (b"\x00\x00\x00\x00", "")] {
+        let cases = [
+            (b"\x00\x00\x80\x00", " do"),
+            (b"\x00\x00\x40\x00", " co"),
+            (b"\x00\x00\xc0\x00", " do co"),
+            (b"\x00\x00\x00\x00", ""),
+        ];
+        for (ttl, flags) in cases {
             // a response to example. A with an OPT record of UDP size 1232 and
-            // the TTL field ttl, which holds the DO flag
+            // the TTL field ttl, which holds the DO and the CO flags
             let mut msg = response(PLAIN, PLAIN);
             msg[11] = 1;
             msg.extend_from_slice(b"\x00\x00\x29\x04\xd0");
