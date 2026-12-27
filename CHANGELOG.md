@@ -18,21 +18,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- upgrade to `rsdns v0.29.0`
+- upgrade to `rsdns v0.30.1`
 - set the AD flag in queries by default, as dig does, so that a validating
   resolver tells in its response whether it validated the answer. Use
   `+noadflag` to clear it.
-- read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb` and `https` as query types, as
-  dig does. Until now they were read as query names.
-- print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB` and `HTTPS` types by name,
-  such as `HTTPS` instead of `TYPE65`. Files written by `--save` name these
-  types too, and older versions of ch4 read no query type from them.
+- read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb`, `https`, `dnskey`, `rrsig`,
+  `nsec`, `nsec3`, `nsec3param`, `cds` and `cdnskey` as query types, as dig
+  does. Until now they were read as query names.
+- print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB`, `HTTPS`, `DNSKEY`, `RRSIG`,
+  `NSEC`, `NSEC3`, `NSEC3PARAM`, `CDS` and `CDNSKEY` types by name, such as
+  `HTTPS` instead of `TYPE65`. Files written by `--save` name these types too,
+  and older versions of ch4 read no query type from them.
 
 ### Fixed
 
 - print the `ad` and `cd` flags of the response header, as dig does. Until now
   ch4 left them out.
 - print the DO flag of the `OPT` record as `do`, as dig does, rather than `d0`.
+- fail at once on a response without a question that reports `FORMERR` or
+  `NOTIMP`, such as the one systemd-resolved sends to an `RRSIG` query, rather
+  than wait until the query times out.
 
 ## [0.23.1] - 2026-12-26
 
