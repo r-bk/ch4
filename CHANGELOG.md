@@ -48,7 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - print a response without a question, such as the `FORMERR` that
   systemd-resolved sends to an `RRSIG` query, as dig does. Until now ch4 waited
   until the query timed out, or with `+tcp` failed with
-  `unexpected questions count`. `+short` still fails on such a response.
+  `unexpected questions count`. Over UDP, ch4 still waits until the query times
+  out on such a response unless it reports `FORMERR` or `NOTIMP`. `+short`
+  still fails on such a response.
 
 ## [0.23.1] - 2026-12-26
 
