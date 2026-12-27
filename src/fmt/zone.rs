@@ -305,6 +305,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let nsec3param = mr.record_data::<Nsec3param>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &nsec3param)?;
                 }
+                Type::CDS => {
+                    let cds = mr.record_data::<Cds>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &cds)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

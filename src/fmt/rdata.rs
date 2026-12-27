@@ -389,6 +389,13 @@ impl<W: Write> RDataFormatter<W, data::Nsec3param> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Cds> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Cds) -> Result<()> {
+        write!(w, "{} {} {} ", d.key_tag, d.algorithm, d.digest_type)?;
+        write_hex(w, &d.digest)
+    }
+}
+
 impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Sshfp) -> Result<()> {
         write!(w, "{} {}", d.algorithm, d.fingerprint_type)?;
@@ -1174,6 +1181,49 @@ mod tests {
                 salt: salt.to_vec(),
             };
             assert_eq!(fmt(&nsec3param), param_printed);
+        }
+    }
+
+    // Exercises CDS, printed as dig does, as the DS record of the same
+    // fields. Simulates the CDS record of cloudflare.com and the delete form
+    // of RFC 8078.
+    #[test]
+    fn cds_prints_like_dig() {
+        let digest: &[u8] = &[
+            0x32, 0x99, 0x68, 0x39, 0xa6, 0xd8, 0x08, 0xaf, 0xe3, 0xeb, 0x4a, 0x79, 0x5a, 0x0e,
+            0x6a, 0x7a, 0x39, 0xa7, 0x6f, 0xc5, 0x2f, 0xf2, 0x28, 0xb2, 0x2b, 0x76, 0xf6, 0xd6,
+            0x38, 0x26, 0xf2, 0xb9,
+        ];
+        let cases: [(u16, u8, u8, &[u8], &str); 2] = [
+            // the CDS record of cloudflare.com
+            (
+                2371,
+                13,
+                2,
+                digest,
+                "2371 13 2 32996839A6D808AFE3EB4A795A0E6A7A39A76FC52FF228B22B76F6D6 3826F2B9",
+            ),
+            // the delete form, which asks the parent to remove the DS records
+            (0, 0, 0, &[0], "0 0 0 00"),
+        ];
+        for (key_tag, algorithm, digest_type, digest, printed) in cases {
+            // format a CDS record of the case and compare with dig
+            let cds = data::Cds {
+                key_tag,
+                algorithm: algorithm.into(),
+                digest_type: digest_type.into(),
+                digest: digest.to_vec(),
+            };
+            assert_eq!(fmt(&cds), printed);
+
+            // a DS record of the same fields prints the same
+            let ds = data::Ds {
+                key_tag,
+                algorithm: algorithm.into(),
+                digest_type: digest_type.into(),
+                digest: digest.to_vec(),
+            };
+            assert_eq!(fmt(&ds), printed);
         }
     }
 }
