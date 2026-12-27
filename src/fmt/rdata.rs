@@ -1,6 +1,10 @@
-use crate::errors::Result;
-use rsdns::records::data;
-use std::fmt::Write;
+use crate::errors::{Result, kind};
+use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
+use rsdns::{
+    names::Name,
+    records::data::{self, SvcParam, SvcParamKey},
+};
+use std::fmt::{Display, Write};
 
 const HEX_SPLIT: usize = 56;
 
@@ -47,6 +51,103 @@ fn write_hex<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
         }
         for b in chunk {
             write!(w, "{b:02X}")?;
+        }
+    }
+    Ok(())
+}
+
+fn write_list<W: Write, T: Display>(w: &mut W, items: &[T]) -> Result<()> {
+    for (i, item) in items.iter().enumerate() {
+        if i > 0 {
+            w.write_char(',')?;
+        }
+        write!(w, "{item}")?;
+    }
+    Ok(())
+}
+
+fn write_alpn_id<W: Write>(w: &mut W, id: &[u8]) -> Result<()> {
+    for &b in id {
+        match b {
+            b',' => w.write_str("\\\\,")?,
+            b'\\' => w.write_str("\\\\\\\\")?,
+            b'"' => w.write_str("\\\"")?,
+            0x21..=0x7e => w.write_char(b as char)?,
+            _ => write!(w, "\\{b:03}")?,
+        }
+    }
+    Ok(())
+}
+
+fn write_svc_param_key<W: Write>(w: &mut W, key: SvcParamKey) -> Result<()> {
+    match key.name() {
+        Some(name) if key <= SvcParamKey::DOHPATH => w.write_str(name)?,
+        _ => write!(w, "key{}", key.value())?,
+    }
+    Ok(())
+}
+
+fn write_svc_param_text<W: Write>(w: &mut W, key: SvcParamKey, value: &[u8]) -> Result<()> {
+    write_svc_param_key(w, key)?;
+    if !value.is_empty() {
+        w.write_char('=')?;
+        write_text(w, value)?;
+    }
+    Ok(())
+}
+
+fn write_svcb<W: Write>(
+    w: &mut W,
+    priority: u16,
+    target: &Name,
+    params: &[SvcParam],
+) -> Result<()> {
+    write!(w, "{priority} {target}")?;
+    for param in params {
+        w.write_char(' ')?;
+        match param {
+            SvcParam::Mandatory(keys) => {
+                w.write_str("mandatory=")?;
+                for (i, key) in keys.iter().enumerate() {
+                    if i > 0 {
+                        w.write_char(',')?;
+                    }
+                    write_svc_param_key(w, *key)?;
+                }
+            }
+            SvcParam::Alpn(ids) => {
+                w.write_str("alpn=\"")?;
+                for (i, id) in ids.iter().enumerate() {
+                    if i > 0 {
+                        w.write_char(',')?;
+                    }
+                    write_alpn_id(w, id)?;
+                }
+                w.write_char('"')?;
+            }
+            SvcParam::NoDefaultAlpn => w.write_str("no-default-alpn")?,
+            SvcParam::Port(port) => write!(w, "port={port}")?,
+            SvcParam::Ipv4Hint(addrs) => {
+                w.write_str("ipv4hint=")?;
+                write_list(w, addrs)?;
+            }
+            SvcParam::Ech(ech) => write!(w, "ech={}", Base64Engine.encode(ech))?,
+            SvcParam::Ipv6Hint(addrs) => {
+                w.write_str("ipv6hint=")?;
+                write_list(w, addrs)?;
+            }
+            SvcParam::DohPath(path) => write_svc_param_text(w, param.key(), path)?,
+            SvcParam::DocPath(segments) => {
+                let mut value = Vec::new();
+                for segment in segments {
+                    value.push(segment.len() as u8);
+                    value.extend_from_slice(segment);
+                }
+                write_svc_param_text(w, param.key(), &value)?;
+            }
+            SvcParam::Unknown { key, value } => write_svc_param_text(w, *key, value)?,
+            SvcParam::Ohttp | SvcParam::Pvd => write_svc_param_key(w, param.key())?,
+            _ => return kind::FORMAT.into(),
         }
     }
     Ok(())
@@ -197,6 +298,18 @@ impl<W: Write> RDataFormatter<W, data::Naptr> for RDataFmt {
         write_text(w, &d.regexp)?;
         write!(w, " {}", d.replacement)?;
         Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Svcb> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Svcb) -> Result<()> {
+        write_svcb(w, d.priority, &d.target, &d.params)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Https> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Https) -> Result<()> {
+        write_svcb(w, d.priority, &d.target, &d.params)
     }
 }
 
@@ -507,6 +620,115 @@ mod tests {
         for (naptr, printed) in cases {
             // format the record of the case and compare with dig
             assert_eq!(fmt(&naptr), printed);
+        }
+    }
+
+    // Exercises SVCB and HTTPS, printed as dig does: the priority, the target
+    // name and every parameter as key=value. Keys up to dohpath print by name
+    // and later ones as keyN, as BIND names them. Simulates ALPN ids and
+    // values that a server controls.
+    #[test]
+    fn svcb_and_https_print_like_dig() {
+        let ipv4 = |a, b, c, d| std::net::Ipv4Addr::new(a, b, c, d);
+        let cases = [
+            // the alias form, without parameters
+            (0, "alias.example.com.", vec![], "0 alias.example.com."),
+            // the service form of a typical HTTPS record
+            (
+                1,
+                ".",
+                vec![
+                    SvcParam::Alpn(vec![b"h3".to_vec(), b"h2".to_vec()]),
+                    SvcParam::Ipv4Hint(vec![ipv4(192, 0, 2, 1), ipv4(192, 0, 2, 2)]),
+                    SvcParam::Ipv6Hint(vec!["2001:db8::1".parse().unwrap()]),
+                ],
+                r#"1 . alpn="h3,h2" ipv4hint=192.0.2.1,192.0.2.2 ipv6hint=2001:db8::1"#,
+            ),
+            // ALPN ids with a comma, a backslash, a double quote, a space, a
+            // semicolon and bytes outside printable ASCII
+            (
+                1,
+                "svc.example.com.",
+                vec![SvcParam::Alpn(vec![
+                    b"a,b".to_vec(),
+                    b"c\\d".to_vec(),
+                    b"e\"f".to_vec(),
+                    b"g h".to_vec(),
+                    b"\x01".to_vec(),
+                    b"\xff".to_vec(),
+                    b"x;y".to_vec(),
+                ])],
+                r#"1 svc.example.com. alpn="a\\,b,c\\\\d,e\"f,g\032h,\001,\255,x;y""#,
+            ),
+            // every parameter that rsdns reads, and unknown keys with and
+            // without a value
+            (
+                16,
+                "svc.example.com.",
+                vec![
+                    SvcParam::Mandatory(vec![SvcParamKey::ALPN, SvcParamKey::PORT]),
+                    SvcParam::Alpn(vec![b"h2".to_vec()]),
+                    SvcParam::NoDefaultAlpn,
+                    SvcParam::Port(8443),
+                    SvcParam::Ipv4Hint(vec![ipv4(192, 0, 2, 1)]),
+                    SvcParam::Ech(vec![0x00, 0x02, 0xab, 0xcd]),
+                    SvcParam::Ipv6Hint(vec!["2001:db8::1".parse().unwrap()]),
+                    SvcParam::DohPath(b"/dns-query{?dns}".to_vec()),
+                    SvcParam::Ohttp,
+                    SvcParam::DocPath(vec![b"dns".to_vec(), b"q".to_vec()]),
+                    SvcParam::Pvd,
+                    SvcParam::Unknown {
+                        key: SvcParamKey::from(65000),
+                        value: b"x\"y\\z\x01 ;,".to_vec(),
+                    },
+                    SvcParam::Unknown {
+                        key: SvcParamKey::from(65001),
+                        value: vec![],
+                    },
+                ],
+                "16 svc.example.com. mandatory=alpn,port alpn=\"h2\" no-default-alpn \
+                 port=8443 ipv4hint=192.0.2.1 ech=AAKrzQ== ipv6hint=2001:db8::1 \
+                 dohpath=\"/dns-query{?dns}\" key8 key10=\"\\003dns\\001q\" key11 \
+                 key65000=\"x\\\"y\\\\z\\001 ;,\" key65001",
+            ),
+            // mandatory keys past dohpath, and a dohpath with escapes
+            (
+                1,
+                ".",
+                vec![
+                    SvcParam::Mandatory(vec![
+                        SvcParamKey::DOHPATH,
+                        SvcParamKey::OHTTP,
+                        SvcParamKey::from(65000),
+                    ]),
+                    SvcParam::DohPath(b"/q{?dns}\"\\ \x01".to_vec()),
+                    SvcParam::Ohttp,
+                    SvcParam::Unknown {
+                        key: SvcParamKey::from(65000),
+                        value: b"v".to_vec(),
+                    },
+                ],
+                r#"1 . mandatory=dohpath,key8,key65000 dohpath="/q{?dns}\"\\ \001" key8 key65000="v""#,
+            ),
+            // the root path of DNS over CoAP has no value
+            (1, ".", vec![SvcParam::DocPath(vec![])], "1 . key10"),
+        ];
+        for (priority, target, params, printed) in cases {
+            // format an SVCB and an HTTPS record of the case and compare
+            // both with dig
+            let target: Name = target.parse().expect("failed to parse the name");
+            let svcb = data::Svcb {
+                priority,
+                target: target.clone(),
+                params: params.clone(),
+            };
+            assert_eq!(fmt(&svcb), printed);
+            let https = data::Https {
+                priority,
+                target,
+                params,
+            };
+            assert_eq!(fmt(&https), printed);
         }
     }
 }

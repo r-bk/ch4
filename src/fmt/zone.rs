@@ -273,6 +273,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let naptr = mr.record_data::<Naptr>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &naptr)?;
                 }
+                Type::SVCB => {
+                    let svcb = mr.record_data::<Svcb>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &svcb)?;
+                }
+                Type::HTTPS => {
+                    let https = mr.record_data::<Https>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &https)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
