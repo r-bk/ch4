@@ -269,6 +269,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let tlsa = mr.record_data::<Tlsa>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &tlsa)?;
                 }
+                Type::NAPTR => {
+                    let naptr = mr.record_data::<Naptr>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &naptr)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
