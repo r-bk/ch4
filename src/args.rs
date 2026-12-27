@@ -108,6 +108,12 @@ pub struct Args {
     /// +[no]rec      - enables (disables) recursive query.
     ///                 Queries are recursive by default.
     ///
+    /// +[no]adflag   - sets (clears) the AD flag in the query.
+    ///                 The flag is set by default.
+    ///
+    /// +[no]cdflag   - sets (clears) the CD flag in the query.
+    ///                 The flag is clear by default.
+    ///
     /// +[no]short    - enables (disables) short output.
     ///                 When enabled, only record data is printed,
     ///                 one record on a line.
@@ -224,6 +230,8 @@ impl Args {
         let mut protocol_strategy = ProtocolStrategy::Udp;
         let mut nameserver_ip_addr: Option<IpAddr> = None;
         let mut recursion = Recursion::On;
+        let mut authentic_data = true;
+        let mut checking_disabled = false;
         let mut qnames = Vec::new();
         let mut qtype = Type::A;
         let mut format = OutputFormat::Zone;
@@ -238,6 +246,10 @@ impl Args {
                 "+notcp" => protocol_strategy = ProtocolStrategy::NoTcp,
                 "+rec" => recursion = Recursion::On,
                 "+norec" => recursion = Recursion::Off,
+                "+adflag" => authentic_data = true,
+                "+noadflag" => authentic_data = false,
+                "+cdflag" => checking_disabled = true,
+                "+nocdflag" => checking_disabled = false,
                 "+short" => format = OutputFormat::Short,
                 "+noshort" => format = OutputFormat::Zone,
                 "+rust" => format = OutputFormat::Rust,
@@ -305,6 +317,8 @@ impl Args {
         let mut config = ClientConfig::with_nameserver(nameserver)
             .set_protocol_strategy(protocol_strategy)
             .set_recursion(recursion)
+            .set_authentic_data(authentic_data)
+            .set_checking_disabled(checking_disabled)
             .set_query_timeout(if self.query_timeout > 0 {
                 Some(Duration::from_millis(self.query_timeout))
             } else {
@@ -339,5 +353,41 @@ fn get_param_val<T: FromStr>(s: &str) -> T {
 impl OutputFormat {
     pub fn is_rfc3597(self) -> bool {
         self == OutputFormat::ZoneRfc3597
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Reads the client configuration of a command line that names a
+    // nameserver, so that the nameservers of the system are not read.
+    fn config(opts: &[&str]) -> ClientConfig {
+        let argv = ["ch4", "@127.0.0.1", "example.com"].iter().chain(opts);
+        let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
+        args.parse_args().expect("failed to read the options");
+        args.config
+    }
+
+    // Exercises the AD and CD flags of the query, which ch4 sets as dig does:
+    // AD by default and CD on request. Simulates a command line without a flag
+    // option, one with an option for each flag, and one where a later option
+    // overrides an earlier one.
+    #[test]
+    fn query_flags_follow_dig() {
+        // by default AD is set and CD is clear
+        let conf = config(&[]);
+        assert!(conf.authentic_data());
+        assert!(!conf.checking_disabled());
+
+        // +noadflag clears AD and +cdflag sets CD
+        let conf = config(&["+noadflag", "+cdflag"]);
+        assert!(!conf.authentic_data());
+        assert!(conf.checking_disabled());
+
+        // the last option of a flag wins
+        let conf = config(&["+noadflag", "+adflag", "+cdflag", "+nocdflag"]);
+        assert!(conf.authentic_data());
+        assert!(!conf.checking_disabled());
     }
 }
