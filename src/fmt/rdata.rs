@@ -3,7 +3,10 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
 use jiff::Timestamp;
 use rsdns::{
     names::Name,
-    records::data::{self, SvcParam, SvcParamKey},
+    records::{
+        Type,
+        data::{self, SvcParam, SvcParamKey},
+    },
 };
 use std::{
     fmt::{Display, Write},
@@ -94,6 +97,13 @@ fn write_rrsig<W: Write>(w: &mut W, d: &data::Rrsig, now: u32) -> Result<()> {
     write_time(w, d.signature_inception, now)?;
     write!(w, " {} {} ", d.key_tag, d.signer_name)?;
     write_base64(w, &d.signature)
+}
+
+fn write_types<W: Write>(w: &mut W, types: &[Type]) -> Result<()> {
+    for t in types {
+        write!(w, " {t}")?;
+    }
+    Ok(())
 }
 
 fn write_list<W: Write, T: Display>(w: &mut W, items: &[T]) -> Result<()> {
@@ -326,6 +336,13 @@ impl<W: Write> RDataFormatter<W, data::Rrsig> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Nsec> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nsec) -> Result<()> {
+        write!(w, "{}", d.next_domain_name)?;
+        write_types(w, &d.types)
+    }
+}
+
 impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Sshfp) -> Result<()> {
         write!(w, "{} {}", d.algorithm, d.fingerprint_type)?;
@@ -376,7 +393,6 @@ impl<W: Write> RDataFormatter<W, data::Https> for RDataFmt {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rsdns::records::Type;
 
     // Formats the record data d as ch4 prints it.
     fn fmt<D: data::RData>(d: &D) -> String
@@ -966,6 +982,42 @@ mod tests {
             let mut s = String::new();
             write_rrsig(&mut s, &rrsig, now).expect("failed to format the record");
             assert_eq!(s, printed);
+        }
+    }
+
+    // Exercises NSEC, printed as dig does: the next domain name and the types
+    // of the bitmap by name, each after a space. Simulates a record of a
+    // chain, the compact denial of RFC 9824 and a type with no name.
+    #[test]
+    fn nsec_prints_like_dig() {
+        let cases: [(&str, &[Type], &str); 3] = [
+            // a record of the NSEC chain of isc.org
+            (
+                "ns-ext.isc.org.",
+                &[Type::A, Type::RRSIG, Type::NSEC],
+                "ns-ext.isc.org. A RRSIG NSEC",
+            ),
+            // the compact denial of a name that does not exist, with the
+            // NXNAME type 128, which dig does not name either
+            (
+                "\\000.a.example.",
+                &[Type::RRSIG, Type::NSEC, Type::from(128)],
+                "\\000.a.example. RRSIG NSEC TYPE128",
+            ),
+            // the last record of a chain points back to the apex
+            (
+                "example.",
+                &[Type::NS, Type::SOA, Type::DNSKEY, Type::from(65535)],
+                "example. NS SOA DNSKEY TYPE65535",
+            ),
+        ];
+        for (next, types, printed) in cases {
+            // format a record of the case and compare with dig
+            let nsec = data::Nsec {
+                next_domain_name: next.parse().expect("failed to parse the name"),
+                types: types.to_vec(),
+            };
+            assert_eq!(fmt(&nsec), printed);
         }
     }
 }
