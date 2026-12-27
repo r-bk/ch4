@@ -2,6 +2,8 @@ use crate::errors::Result;
 use rsdns::records::data;
 use std::fmt::Write;
 
+const HEX_SPLIT: usize = 56;
+
 macro_rules! obsolete {
     ($RR:ident) => {
         // https://en.wikipedia.org/wiki/List_of_DNS_record_types#Obsolete_record_types
@@ -33,6 +35,18 @@ fn write_tag<W: Write>(w: &mut W, tag: &[u8]) -> Result<()> {
             b'"' | b'\\' | b'@' | b';' => write!(w, "\\{}", b as char)?,
             0x21..=0x7e => w.write_char(b as char)?,
             _ => write!(w, "\\{b:03}")?,
+        }
+    }
+    Ok(())
+}
+
+fn write_hex<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
+    for (i, chunk) in bytes.chunks(HEX_SPLIT / 2).enumerate() {
+        if i > 0 {
+            w.write_char(' ')?;
+        }
+        for b in chunk {
+            write!(w, "{b:02X}")?;
         }
     }
     Ok(())
@@ -144,6 +158,13 @@ impl<W: Write> RDataFormatter<W, data::Caa> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Ds> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Ds) -> Result<()> {
+        write!(w, "{} {} {} ", d.key_tag, d.algorithm, d.digest_type)?;
+        write_hex(w, &d.digest)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +267,73 @@ mod tests {
                 value: value.to_vec(),
             };
             assert_eq!(fmt(&caa), printed);
+        }
+    }
+
+    // Exercises DS, printed as dig does: the key tag, the algorithm and the
+    // digest type as numbers, and the digest in uppercase hex with a space
+    // after every 56 digits, as dig splits it by default.
+    #[test]
+    fn ds_prints_like_dig() {
+        let digest = |n: usize| (0..n).map(|i| i as u8).collect::<Vec<u8>>();
+        let cases = [
+            // a SHA-1 digest, shorter than one split
+            (
+                1,
+                8,
+                1,
+                digest(20),
+                "1 8 1 000102030405060708090A0B0C0D0E0F10111213",
+            ),
+            // a digest of exactly 56 digits takes no space
+            (
+                2,
+                13,
+                200,
+                digest(28),
+                "2 13 200 000102030405060708090A0B0C0D0E0F101112131415161718191A1B",
+            ),
+            // one byte past 56 digits starts a second group
+            (
+                3,
+                13,
+                200,
+                digest(29),
+                "3 13 200 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C",
+            ),
+            // a SHA-256 digest
+            (
+                2371,
+                13,
+                2,
+                digest(32),
+                "2371 13 2 000102030405060708090A0B0C0D0E0F101112131415161718191A1B \
+                 1C1D1E1F",
+            ),
+            // a long digest, the largest key tag, and an algorithm and a
+            // digest type with no name
+            (
+                65535,
+                200,
+                200,
+                digest(100),
+                "65535 200 200 000102030405060708090A0B0C0D0E0F101112131415161718191A1B \
+                 1C1D1E1F202122232425262728292A2B2C2D2E2F3031323334353637 \
+                 38393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F50515253 \
+                 5455565758595A5B5C5D5E5F60616263",
+            ),
+            // a one-byte digest and zero fields
+            (0, 0, 0, vec![0xab], "0 0 0 AB"),
+        ];
+        for (key_tag, algorithm, digest_type, digest, printed) in cases {
+            // format a record of the case and compare with dig
+            let ds = data::Ds {
+                key_tag,
+                algorithm: algorithm.into(),
+                digest_type: digest_type.into(),
+                digest,
+            };
+            assert_eq!(fmt(&ds), printed);
         }
     }
 }
