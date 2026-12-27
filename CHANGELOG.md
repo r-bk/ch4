@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - print `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB`, `HTTPS`, `DNSKEY`, `CDNSKEY`,
-  `RRSIG`, `NSEC`, `NSEC3` and `NSEC3PARAM` records as *dig* does, also with
-  `+short`.
+  `RRSIG`, `NSEC`, `NSEC3`, `NSEC3PARAM` and `CDS` records as *dig* does, also
+  with `+short`.
 - `+[no]adflag` and `+[no]cdflag` set or clear the AD and CD flags in the
   query, as in dig.
 
