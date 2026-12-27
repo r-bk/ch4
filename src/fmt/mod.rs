@@ -118,6 +118,8 @@ impl<'a> Format<'a> {
             Type::CDNSKEY => Self::short_rrset::<data::Cdnskey>(msg),
             Type::RRSIG => Self::short_rrset::<data::Rrsig>(msg),
             Type::NSEC => Self::short_rrset::<data::Nsec>(msg),
+            Type::NSEC3 => Self::short_rrset::<data::Nsec3>(msg),
+            Type::NSEC3PARAM => Self::short_rrset::<data::Nsec3param>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

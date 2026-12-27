@@ -297,6 +297,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let nsec = mr.record_data::<Nsec>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &nsec)?;
                 }
+                Type::NSEC3 => {
+                    let nsec3 = mr.record_data::<Nsec3>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nsec3)?;
+                }
+                Type::NSEC3PARAM => {
+                    let nsec3param = mr.record_data::<Nsec3param>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nsec3param)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
