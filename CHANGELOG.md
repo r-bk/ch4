@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NSEC`, `NSEC3`, `NSEC3PARAM`, `CDS` and `CDNSKEY` types by name, such as
   `HTTPS` instead of `TYPE65`. Files written by `--save` name these types too,
   and older versions of ch4 read no query type from them.
+- fail on a response with a malformed record of these types, such as a
+  `DNSKEY` record without a public key. Until now ch4 printed its data in the
+  generic form, as `+gen` still does.
 
 ### Fixed
 
