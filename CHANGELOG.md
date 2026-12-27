@@ -41,9 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - print the `ad` and `cd` flags of the response header and the `co` flag of
   the `OPT` record, as dig does. Until now ch4 left them out.
 - print the DO flag of the `OPT` record as `do`, as dig does, rather than `d0`.
-- fail at once on a response without a question that reports `FORMERR` or
-  `NOTIMP`, such as the one systemd-resolved sends to an `RRSIG` query, rather
-  than wait until the query times out.
+- print a response without a question, such as the `FORMERR` that
+  systemd-resolved sends to an `RRSIG` query, as dig does. Until now ch4 waited
+  until the query timed out, or with `+tcp` failed with
+  `unexpected questions count`. `+short` still fails on such a response.
 
 ## [0.23.1] - 2026-12-26
 
