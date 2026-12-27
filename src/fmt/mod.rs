@@ -112,6 +112,8 @@ impl<'a> Format<'a> {
             Type::SSHFP => Self::short_rrset::<data::Sshfp>(msg),
             Type::TLSA => Self::short_rrset::<data::Tlsa>(msg),
             Type::NAPTR => Self::short_rrset::<data::Naptr>(msg),
+            Type::SVCB => Self::short_rrset::<data::Svcb>(msg),
+            Type::HTTPS => Self::short_rrset::<data::Https>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
