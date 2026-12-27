@@ -154,6 +154,12 @@ Arguments:
           +[no]rec      - enables (disables) recursive query.
                           Queries are recursive by default.
           
+          +[no]adflag   - sets (clears) the AD flag in the query.
+                          The flag is set by default.
+          
+          +[no]cdflag   - sets (clears) the CD flag in the query.
+                          The flag is clear by default.
+          
           +[no]short    - enables (disables) short output.
                           When enabled, only record data is printed,
                           one record on a line.
