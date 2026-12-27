@@ -281,6 +281,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let https = mr.record_data::<Https>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &https)?;
                 }
+                Type::DNSKEY => {
+                    let dnskey = mr.record_data::<Dnskey>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &dnskey)?;
+                }
+                Type::CDNSKEY => {
+                    let cdnskey = mr.record_data::<Cdnskey>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &cdnskey)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

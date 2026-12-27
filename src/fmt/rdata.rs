@@ -6,7 +6,7 @@ use rsdns::{
 };
 use std::fmt::{Display, Write};
 
-const HEX_SPLIT: usize = 56;
+const SPLIT_WIDTH: usize = 56;
 
 macro_rules! obsolete {
     ($RR:ident) => {
@@ -45,13 +45,23 @@ fn write_tag<W: Write>(w: &mut W, tag: &[u8]) -> Result<()> {
 }
 
 fn write_hex<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
-    for (i, chunk) in bytes.chunks(HEX_SPLIT / 2).enumerate() {
+    for (i, chunk) in bytes.chunks(SPLIT_WIDTH / 2).enumerate() {
         if i > 0 {
             w.write_char(' ')?;
         }
         for b in chunk {
             write!(w, "{b:02X}")?;
         }
+    }
+    Ok(())
+}
+
+fn write_base64<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
+    for (i, c) in Base64Engine.encode(bytes).chars().enumerate() {
+        if i > 0 && i % SPLIT_WIDTH == 0 {
+            w.write_char(' ')?;
+        }
+        w.write_char(c)?;
     }
     Ok(())
 }
@@ -263,6 +273,20 @@ impl<W: Write> RDataFormatter<W, data::Ds> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Ds) -> Result<()> {
         write!(w, "{} {} {} ", d.key_tag, d.algorithm, d.digest_type)?;
         write_hex(w, &d.digest)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Dnskey> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Dnskey) -> Result<()> {
+        write!(w, "{} {} {} ", d.flags, d.protocol, d.algorithm)?;
+        write_base64(w, &d.public_key)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Cdnskey> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Cdnskey) -> Result<()> {
+        write!(w, "{} {} {} ", d.flags, d.protocol, d.algorithm)?;
+        write_base64(w, &d.public_key)
     }
 }
 
@@ -729,6 +753,73 @@ mod tests {
                 params,
             };
             assert_eq!(fmt(&https), printed);
+        }
+    }
+
+    // Exercises DNSKEY and CDNSKEY, printed as dig does: the flags, the
+    // protocol and the algorithm as numbers, and the public key in base64
+    // with a space after every 56 characters, as dig splits it by default.
+    // Simulates keys around the split width, the SEP key of cloudflare.com
+    // and the delete form of RFC 8078.
+    #[test]
+    fn dnskey_prints_like_dig() {
+        let key = |n: usize| (0..n).map(|i| i as u8).collect::<Vec<u8>>();
+        let cases = [
+            // a key shorter than one split
+            (256, 3, 13, key(3), "256 3 13 AAEC"),
+            // a key of exactly 56 characters takes no space
+            (
+                257,
+                3,
+                13,
+                key(42),
+                "257 3 13 AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygp",
+            ),
+            // one byte more starts a second group, with the padding
+            (
+                257,
+                3,
+                13,
+                key(43),
+                "257 3 13 AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygp Kg==",
+            ),
+            // the SEP key of cloudflare.com, of algorithm 13
+            (
+                257,
+                3,
+                13,
+                Base64Engine
+                    .decode(
+                        "mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+\
+                         KkxLbxILfDLUT0rAK9iUzy1L53eKGQ==",
+                    )
+                    .expect("failed to decode the key"),
+                "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+ \
+                 KkxLbxILfDLUT0rAK9iUzy1L53eKGQ==",
+            ),
+            // the delete form of RFC 8078, flags with the Revoke bit, and a
+            // protocol and an algorithm with no meaning
+            (0, 3, 0, vec![0], "0 3 0 AA=="),
+            (385, 0, 200, key(1), "385 0 200 AA=="),
+        ];
+        for (flags, protocol, algorithm, public_key, printed) in cases {
+            // format a DNSKEY record of the case and compare with dig
+            let dnskey = data::Dnskey {
+                flags: flags.into(),
+                protocol,
+                algorithm: algorithm.into(),
+                public_key: public_key.clone(),
+            };
+            assert_eq!(fmt(&dnskey), printed);
+
+            // a CDNSKEY record of the same fields prints the same
+            let cdnskey = data::Cdnskey {
+                flags: flags.into(),
+                protocol,
+                algorithm: algorithm.into(),
+                public_key,
+            };
+            assert_eq!(fmt(&cdnskey), printed);
         }
     }
 }
