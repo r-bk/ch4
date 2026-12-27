@@ -14,6 +14,7 @@ use std::{
 };
 
 const SPLIT_WIDTH: usize = 56;
+const BASE32HEX: &[u8; 32] = b"0123456789ABCDEFGHIJKLMNOPQRSTUV";
 
 macro_rules! obsolete {
     ($RR:ident) => {
@@ -97,6 +98,34 @@ fn write_rrsig<W: Write>(w: &mut W, d: &data::Rrsig, now: u32) -> Result<()> {
     write_time(w, d.signature_inception, now)?;
     write!(w, " {} {} ", d.key_tag, d.signer_name)?;
     write_base64(w, &d.signature)
+}
+
+fn write_base32hex<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
+    let mut acc: u32 = 0;
+    let mut bits = 0;
+    for &b in bytes {
+        acc = (acc << 8) | u32::from(b);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            w.write_char(BASE32HEX[((acc >> bits) & 0x1f) as usize] as char)?;
+        }
+        acc &= (1 << bits) - 1;
+    }
+    if bits > 0 {
+        w.write_char(BASE32HEX[((acc << (5 - bits)) & 0x1f) as usize] as char)?;
+    }
+    Ok(())
+}
+
+fn write_salt<W: Write>(w: &mut W, salt: &[u8]) -> Result<()> {
+    if salt.is_empty() {
+        w.write_char('-')?;
+    }
+    for b in salt {
+        write!(w, "{b:02X}")?;
+    }
+    Ok(())
 }
 
 fn write_types<W: Write>(w: &mut W, types: &[Type]) -> Result<()> {
@@ -340,6 +369,23 @@ impl<W: Write> RDataFormatter<W, data::Nsec> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Nsec) -> Result<()> {
         write!(w, "{}", d.next_domain_name)?;
         write_types(w, &d.types)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Nsec3> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nsec3) -> Result<()> {
+        write!(w, "{} {} {} ", d.hash_algorithm, d.flags, d.iterations)?;
+        write_salt(w, &d.salt)?;
+        w.write_char(' ')?;
+        write_base32hex(w, &d.next_hashed_owner_name)?;
+        write_types(w, &d.types)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Nsec3param> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nsec3param) -> Result<()> {
+        write!(w, "{} {} {} ", d.hash_algorithm, d.flags, d.iterations)?;
+        write_salt(w, &d.salt)
     }
 }
 
@@ -1018,6 +1064,116 @@ mod tests {
                 types: types.to_vec(),
             };
             assert_eq!(fmt(&nsec), printed);
+        }
+    }
+
+    // Exercises the base32hex of the next hashed owner name of NSEC3, which
+    // dig prints with the digits and the capital letters of RFC 4648
+    // section 7 and no padding. Simulates the test vectors of RFC 4648
+    // section 10.
+    #[test]
+    fn base32hex_follows_rfc4648() {
+        let cases: [(&[u8], &str); 7] = [
+            (b"", ""),
+            (b"f", "CO"),
+            (b"fo", "CPNG"),
+            (b"foo", "CPNMU"),
+            (b"foob", "CPNMUOG"),
+            (b"fooba", "CPNMUOJ1"),
+            (b"foobar", "CPNMUOJ1E8"),
+        ];
+        for (bytes, printed) in cases {
+            // encode the bytes of the case and compare with the RFC
+            let mut s = String::new();
+            write_base32hex(&mut s, bytes).expect("failed to encode the bytes");
+            assert_eq!(s, printed);
+        }
+    }
+
+    // Exercises NSEC3 and NSEC3PARAM, printed as dig does: the hash
+    // algorithm, the flags and the iterations as numbers, the salt in
+    // uppercase hex or - when it is empty, and for NSEC3 the next hashed
+    // owner name in base32hex and the types of the bitmap by name. Simulates
+    // the NSEC3 records of com and a salted zone.
+    #[test]
+    fn nsec3_prints_like_dig() {
+        let hash: &[u8] = &[
+            0x65, 0x01, 0xa1, 0x96, 0x3b, 0xe1, 0x22, 0x73, 0x40, 0xcc, 0x8d, 0xd6, 0x92, 0x04,
+            0x8c, 0x9d, 0xcd, 0xc2, 0xfb, 0x35,
+        ];
+        // the hash algorithm, the flags, the iterations, the salt, the types
+        // and the data of the NSEC3 and the NSEC3PARAM records as dig prints it
+        type Case<'a> = (u8, u8, u16, &'a [u8], &'a [Type], &'a str, &'a str);
+        let cases: [Case; 4] = [
+            // the record of the apex of com, with the Opt-Out flag
+            (
+                1,
+                1,
+                0,
+                &[],
+                &[
+                    Type::NS,
+                    Type::SOA,
+                    Type::RRSIG,
+                    Type::DNSKEY,
+                    Type::NSEC3PARAM,
+                ],
+                "1 1 0 - CK0Q35HRS4H76G6CHNB9414CJN6S5UPL NS SOA RRSIG DNSKEY NSEC3PARAM",
+                "1 1 0 -",
+            ),
+            // a salted zone with iterations
+            (
+                1,
+                0,
+                10,
+                &[0xaa, 0xbb, 0xcc, 0x0d],
+                &[Type::A, Type::RRSIG],
+                "1 0 10 AABBCC0D CK0Q35HRS4H76G6CHNB9414CJN6S5UPL A RRSIG",
+                "1 0 10 AABBCC0D",
+            ),
+            // a bitmap with no types, of an empty non-terminal
+            (
+                1,
+                0,
+                0,
+                &[],
+                &[],
+                "1 0 0 - CK0Q35HRS4H76G6CHNB9414CJN6S5UPL",
+                "1 0 0 -",
+            ),
+            // a hash algorithm and flags with no meaning, the largest
+            // iterations and a type with no name
+            (
+                200,
+                0xff,
+                65535,
+                &[0x00],
+                &[Type::from(65535)],
+                "200 255 65535 00 CK0Q35HRS4H76G6CHNB9414CJN6S5UPL TYPE65535",
+                "200 255 65535 00",
+            ),
+        ];
+        for (hash_algorithm, flags, iterations, salt, types, nsec3_printed, param_printed) in cases
+        {
+            // format an NSEC3 record of the case and compare with dig
+            let nsec3 = data::Nsec3 {
+                hash_algorithm: hash_algorithm.into(),
+                flags: flags.into(),
+                iterations,
+                salt: salt.to_vec(),
+                next_hashed_owner_name: hash.to_vec(),
+                types: types.to_vec(),
+            };
+            assert_eq!(fmt(&nsec3), nsec3_printed);
+
+            // format an NSEC3PARAM record of the same parameters
+            let nsec3param = data::Nsec3param {
+                hash_algorithm: hash_algorithm.into(),
+                flags: flags.into(),
+                iterations,
+                salt: salt.to_vec(),
+            };
+            assert_eq!(fmt(&nsec3param), param_printed);
         }
     }
 }
