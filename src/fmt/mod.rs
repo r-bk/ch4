@@ -110,6 +110,7 @@ impl<'a> Format<'a> {
             Type::CAA => Self::short_rrset::<data::Caa>(msg),
             Type::DS => Self::short_rrset::<data::Ds>(msg),
             Type::SSHFP => Self::short_rrset::<data::Sshfp>(msg),
+            Type::TLSA => Self::short_rrset::<data::Tlsa>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

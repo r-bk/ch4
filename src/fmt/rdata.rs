@@ -176,6 +176,17 @@ impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Tlsa> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Tlsa) -> Result<()> {
+        write!(
+            w,
+            "{} {} {} ",
+            d.certificate_usage, d.selector, d.matching_type
+        )?;
+        write_hex(w, &d.association_data)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,6 +393,47 @@ mod tests {
                 fingerprint,
             };
             assert_eq!(fmt(&sshfp), printed);
+        }
+    }
+
+    // Exercises TLSA, printed as dig does: the certificate usage, the
+    // selector and the matching type as numbers, and the certificate
+    // association data in uppercase hex split as a DS digest is.
+    #[test]
+    fn tlsa_prints_like_dig() {
+        let data = |n: usize| (0..n).map(|i| i as u8).collect::<Vec<u8>>();
+        let cases = [
+            // a DANE-EE record with the SHA-256 digest of a public key
+            (
+                3,
+                1,
+                1,
+                data(32),
+                "3 1 1 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C1D1E1F",
+            ),
+            // a whole certificate, split after every 56 digits
+            (
+                0,
+                0,
+                0,
+                data(100),
+                "0 0 0 000102030405060708090A0B0C0D0E0F101112131415161718191A1B \
+                 1C1D1E1F202122232425262728292A2B2C2D2E2F3031323334353637 \
+                 38393A3B3C3D3E3F404142434445464748494A4B4C4D4E4F50515253 \
+                 5455565758595A5B5C5D5E5F60616263",
+            ),
+            // one byte of data and values with no name
+            (200, 200, 200, vec![0x01], "200 200 200 01"),
+        ];
+        for (certificate_usage, selector, matching_type, association_data, printed) in cases {
+            // format a record of the case and compare with dig
+            let tlsa = data::Tlsa {
+                certificate_usage: certificate_usage.into(),
+                selector: selector.into(),
+                matching_type: matching_type.into(),
+                association_data,
+            };
+            assert_eq!(fmt(&tlsa), printed);
         }
     }
 }

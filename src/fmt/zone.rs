@@ -265,6 +265,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let sshfp = mr.record_data::<Sshfp>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &sshfp)?;
                 }
+                Type::TLSA => {
+                    let tlsa = mr.record_data::<Tlsa>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &tlsa)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
