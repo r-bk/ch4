@@ -311,6 +311,12 @@ impl<'a, 'b> Output<'a, 'b> {
         if header.flags.recursion_available() {
             flags_str.push("ra");
         }
+        if header.flags.authentic_data() {
+            flags_str.push("ad");
+        }
+        if header.flags.checking_disabled() {
+            flags_str.push("cd");
+        }
 
         flags_str.join(" ")
     }
@@ -418,6 +424,28 @@ mod tests {
             let (sizes, _) =
                 Output::scan_message(&response(qname, owner)).expect("failed to scan the message");
             assert_eq!(sizes.name, printed.len() + 2);
+        }
+    }
+
+    // Exercises the flags of the header, which dig prints in the order qr aa
+    // tc rd ra ad cd. Simulates a response that sets every flag, a response
+    // that sets qr, rd and ra, and a query that sets rd and ad.
+    #[test]
+    fn header_prints_flags_in_dig_order() {
+        for (bits, flags) in [
+            (b"\x87\xb0", "qr aa tc rd ra ad cd"),
+            (b"\x81\x80", "qr rd ra"),
+            (b"\x01\x20", "rd ad"),
+        ] {
+            // a message about example. A with the flags field bits
+            let mut msg = response(PLAIN, PLAIN);
+            msg[2..4].copy_from_slice(bits);
+
+            // the flags are named in the order of dig
+            let header = MessageReader::new(&msg)
+                .and_then(|mut mr| mr.header())
+                .expect("failed to read the header");
+            assert_eq!(Output::format_flags(&header), flags);
         }
     }
 
