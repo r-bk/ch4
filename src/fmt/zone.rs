@@ -293,6 +293,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let rrsig = mr.record_data::<Rrsig>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &rrsig)?;
                 }
+                Type::NSEC => {
+                    let nsec = mr.record_data::<Nsec>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nsec)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
