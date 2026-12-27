@@ -165,6 +165,17 @@ impl<W: Write> RDataFormatter<W, data::Ds> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Sshfp) -> Result<()> {
+        write!(w, "{} {}", d.algorithm, d.fingerprint_type)?;
+        if !d.fingerprint.is_empty() {
+            w.write_char(' ')?;
+            write_hex(w, &d.fingerprint)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,6 +345,43 @@ mod tests {
                 digest,
             };
             assert_eq!(fmt(&ds), printed);
+        }
+    }
+
+    // Exercises SSHFP, printed as dig does: the algorithm and the
+    // fingerprint type as numbers, and the fingerprint in uppercase hex split
+    // as a DS digest is. Simulates a record without a fingerprint.
+    #[test]
+    fn sshfp_prints_like_dig() {
+        let fingerprint = |n: usize| (0..n).map(|i| i as u8).collect::<Vec<u8>>();
+        let cases = [
+            // an Ed25519 key with a SHA-1 fingerprint
+            (
+                4,
+                1,
+                fingerprint(20),
+                "4 1 000102030405060708090A0B0C0D0E0F10111213",
+            ),
+            // a SHA-256 fingerprint, split after 56 digits
+            (
+                4,
+                2,
+                fingerprint(32),
+                "4 2 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C1D1E1F",
+            ),
+            // an algorithm and a fingerprint type with no name
+            (200, 200, vec![0xab], "200 200 AB"),
+            // no fingerprint prints the two numbers alone
+            (1, 3, vec![], "1 3"),
+        ];
+        for (algorithm, fingerprint_type, fingerprint, printed) in cases {
+            // format a record of the case and compare with dig
+            let sshfp = data::Sshfp {
+                algorithm: algorithm.into(),
+                fingerprint_type: fingerprint_type.into(),
+                fingerprint,
+            };
+            assert_eq!(fmt(&sshfp), printed);
         }
     }
 }

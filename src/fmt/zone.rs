@@ -261,6 +261,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let ds = mr.record_data::<Ds>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &ds)?;
                 }
+                Type::SSHFP => {
+                    let sshfp = mr.record_data::<Sshfp>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &sshfp)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
