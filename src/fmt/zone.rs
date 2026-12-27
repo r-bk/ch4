@@ -73,10 +73,12 @@ impl<'a, 'b> Output<'a, 'b> {
         let mut buf = String::new();
         let mut mr = MessageReader::new(msg)?;
         mr.header()?;
-        let q = mr.the_question()?;
-        sizes.name = sizes.name.max(q.qname.text_len());
-        sizes.rclass = sizes.rclass.max(fmt_size!(q.qclass, buf));
-        sizes.rtype = sizes.rtype.max(fmt_size!(q.qtype, buf));
+        if mr.has_questions() {
+            let q = mr.the_question()?;
+            sizes.name = sizes.name.max(q.qname.text_len());
+            sizes.rclass = sizes.rclass.max(fmt_size!(q.qclass, buf));
+            sizes.rtype = sizes.rtype.max(fmt_size!(q.qtype, buf));
+        }
 
         while mr.has_records() {
             let header = mr.record_header()?;
@@ -103,6 +105,9 @@ impl<'a, 'b> Output<'a, 'b> {
     }
 
     pub fn print(&self) -> Result<()> {
+        if MessageReader::new(self.msg)?.header()?.qd_count == 0 {
+            println!(";; missing question section");
+        }
         self.print_header();
         self.print_message()?;
         self.print_footer();
@@ -116,8 +121,15 @@ impl<'a, 'b> Output<'a, 'b> {
         if self.opt.is_some() {
             print!("{}", self.format_opt()?);
         }
-        println!("{}", self.format_question(&mut mr)?);
-        println!("{}", self.format_records(&mut mr, &header)?);
+        if header.qd_count == 0 {
+            let records = self.format_records(&mut mr, &header)?;
+            if let Some(records) = records.strip_prefix('\n') {
+                println!("{records}");
+            }
+        } else {
+            println!("{}", self.format_question(&mut mr)?);
+            println!("{}", self.format_records(&mut mr, &header)?);
+        }
         Ok(())
     }
 
@@ -456,6 +468,37 @@ mod tests {
                 Output::scan_message(&response(qname, owner)).expect("failed to scan the message");
             assert_eq!(sizes.name, printed.len() + 2);
         }
+    }
+
+    // Exercises the column widths of a response without a question, which
+    // takes them from its records alone, and of one with two questions, which
+    // is an error. Simulates the FORMERR that systemd-resolved sends with the
+    // header alone, a response with a record and no question, and a response
+    // that repeats the question.
+    #[test]
+    fn scan_reads_no_question_or_one() {
+        // a FORMERR with the header alone scans to the least widths
+        let (sizes, opt) =
+            Output::scan_message(b"\x00\x00\x81\x81\x00\x00\x00\x00\x00\x00\x00\x00")
+                .expect("failed to scan the message");
+        assert_eq!(sizes.name, DOMAIN_NAME_WIDTH);
+        assert_eq!(sizes.rtype, QTYPE_WIDTH);
+        assert!(opt.is_none());
+
+        // a response with a record and no question takes the name column from
+        // the owner of the record
+        let mut msg = response(PLAIN, ESCAPED);
+        msg[5] = 0;
+        msg.drain(12..12 + PLAIN.len() + 4);
+        let (sizes, _) = Output::scan_message(&msg).expect("failed to scan the message");
+        assert_eq!(sizes.name, r#"a\.b\032c\000\".example."#.len() + 2);
+
+        // the response to example. A with the question twice fails
+        let mut msg = response(PLAIN, PLAIN);
+        msg[5] = 2;
+        msg.splice(12..12, b"\x07example\x00\x00\x01\x00\x01".iter().copied());
+        let err = Output::scan_message(&msg).err().map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("unexpected questions count"));
     }
 
     // Exercises the flags of the header, which dig prints in the order qr aa
