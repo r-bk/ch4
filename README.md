@@ -160,6 +160,16 @@ Arguments:
           +[no]cdflag   - sets (clears) the CD flag in the query.
                           The flag is clear by default.
           
+          +[no]dnssec   - sets (clears) the DO flag in the query, which asks
+                          for the DNSSEC records of the answer.
+                          Enables EDNS. The flag is clear by default.
+          
+          +[no]coflag   - sets (clears) the CO flag in the query, which asks
+                          a server with compact denial for NXDOMAIN rather
+                          than NOERROR when +dnssec is set.
+                          Takes no effect without EDNS.
+                          The flag is clear by default.
+          
           +[no]short    - enables (disables) short output.
                           When enabled, only record data is printed,
                           one record on a line.
