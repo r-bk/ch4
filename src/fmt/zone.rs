@@ -289,6 +289,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let cdnskey = mr.record_data::<Cdnskey>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &cdnskey)?;
                 }
+                Type::RRSIG => {
+                    let rrsig = mr.record_data::<Rrsig>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &rrsig)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

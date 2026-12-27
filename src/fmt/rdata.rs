@@ -1,10 +1,14 @@
 use crate::errors::{Result, kind};
 use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
+use jiff::Timestamp;
 use rsdns::{
     names::Name,
     records::data::{self, SvcParam, SvcParamKey},
 };
-use std::fmt::{Display, Write};
+use std::{
+    fmt::{Display, Write},
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 const SPLIT_WIDTH: usize = 56;
 
@@ -64,6 +68,32 @@ fn write_base64<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
         w.write_char(c)?;
     }
     Ok(())
+}
+
+fn now() -> u32 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as u32)
+}
+
+fn write_time<W: Write>(w: &mut W, time: u32, now: u32) -> Result<()> {
+    let secs = i64::from(now) + i64::from(time.wrapping_sub(now) as i32);
+    let ts = Timestamp::new(secs, 0).map_err(|_| std::fmt::Error)?;
+    write!(w, "{}", ts.strftime("%Y%m%d%H%M%S"))?;
+    Ok(())
+}
+
+fn write_rrsig<W: Write>(w: &mut W, d: &data::Rrsig, now: u32) -> Result<()> {
+    write!(
+        w,
+        "{} {} {} {} ",
+        d.type_covered, d.algorithm, d.labels, d.original_ttl
+    )?;
+    write_time(w, d.signature_expiration, now)?;
+    w.write_char(' ')?;
+    write_time(w, d.signature_inception, now)?;
+    write!(w, " {} {} ", d.key_tag, d.signer_name)?;
+    write_base64(w, &d.signature)
 }
 
 fn write_list<W: Write, T: Display>(w: &mut W, items: &[T]) -> Result<()> {
@@ -290,6 +320,12 @@ impl<W: Write> RDataFormatter<W, data::Cdnskey> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Rrsig> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Rrsig) -> Result<()> {
+        write_rrsig(w, d, now())
+    }
+}
+
 impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Sshfp) -> Result<()> {
         write!(w, "{} {}", d.algorithm, d.fingerprint_type)?;
@@ -340,6 +376,7 @@ impl<W: Write> RDataFormatter<W, data::Https> for RDataFmt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rsdns::records::Type;
 
     // Formats the record data d as ch4 prints it.
     fn fmt<D: data::RData>(d: &D) -> String
@@ -820,6 +857,115 @@ mod tests {
                 public_key,
             };
             assert_eq!(fmt(&cdnskey), printed);
+        }
+    }
+
+    // Exercises the times of RRSIG, printed as dig does: as YYYYMMDDHHMMSS in
+    // UTC, of the time nearest to now with the 32-bit value, by the serial
+    // arithmetic of RFC 4034 section 3.1.5. Simulates a clock at fixed times.
+    #[test]
+    fn rrsig_time_follows_dig() {
+        let now: u32 = 1_798_399_484;
+        let cases = [
+            // a time a day after now, of a clock at 20261227192444
+            (now + 86_400, now, "20261228192444"),
+            // a time two days before now
+            (now - 2 * 86_400, now, "20261225192444"),
+            // now itself
+            (now, now, "20261227192444"),
+            // the epoch, 57 years before now
+            (0, now, "19700101000000"),
+            // a time up to 2^31 - 1 seconds after now stays in the future
+            (now.wrapping_add(0x7fff_ffff), now, "20950114223851"),
+            // one second more wraps back into the past, before the epoch
+            (now.wrapping_add(0x8000_0000), now, "19581209161036"),
+            // a clock past 2038 maps a small value past 2106
+            (1, 0xf000_0000, "21060207062817"),
+            // a clock at the epoch maps 2^31 - 1 to 2038 and 2^31 to 1901
+            (0x7fff_ffff, 0, "20380119031407"),
+            (0x8000_0000, 0, "19011213204552"),
+        ];
+        for (time, now, printed) in cases {
+            // format the time with the clock of the case and compare with dig
+            let mut s = String::new();
+            write_time(&mut s, time, now).expect("failed to format the time");
+            assert_eq!(s, printed, "{time} at {now}");
+        }
+    }
+
+    // Exercises RRSIG, printed as dig does: the type covered by name, the
+    // algorithm, the labels, the original TTL, the expiration and the
+    // inception times, the key tag, the signer's name and the signature in
+    // base64 with a space after every 56 characters. Simulates the answer of
+    // cloudflare.com A and a record of a type with no name.
+    #[test]
+    fn rrsig_prints_like_dig() {
+        let now = 1_798_399_484;
+        let signature = Base64Engine
+            .decode(
+                "FoIEoM6rZRIeCt5m56WMaKcHdDNn1ierAZzQPpaew8d2S4o6GYC6z1vz\
+                 pZIIKyjbDbKOTfWJ6mLaBLMmXuPHmQ==",
+            )
+            .expect("failed to decode the signature");
+        let cases = [
+            // the signature of the A records of cloudflare.com
+            (
+                Type::A,
+                13,
+                2,
+                300,
+                1_798_493_084,
+                1_798_313_084,
+                34505,
+                "cloudflare.com.",
+                signature,
+                "A 13 2 300 20261228212444 20261226192444 34505 cloudflare.com. \
+                 FoIEoM6rZRIeCt5m56WMaKcHdDNn1ierAZzQPpaew8d2S4o6GYC6z1vz \
+                 pZIIKyjbDbKOTfWJ6mLaBLMmXuPHmQ==",
+            ),
+            // a type and an algorithm with no name, signed by the root
+            (
+                Type::from(65280),
+                200,
+                0,
+                0,
+                0,
+                0,
+                0,
+                ".",
+                vec![0xff],
+                "TYPE65280 200 0 0 19700101000000 19700101000000 0 . /w==",
+            ),
+        ];
+        for (
+            type_covered,
+            algorithm,
+            labels,
+            original_ttl,
+            signature_expiration,
+            signature_inception,
+            key_tag,
+            signer,
+            signature,
+            printed,
+        ) in cases
+        {
+            // format a record of the case with a fixed clock and compare
+            // with dig
+            let rrsig = data::Rrsig {
+                type_covered,
+                algorithm: algorithm.into(),
+                labels,
+                original_ttl,
+                signature_expiration,
+                signature_inception,
+                key_tag,
+                signer_name: signer.parse().expect("failed to parse the signer"),
+                signature,
+            };
+            let mut s = String::new();
+            write_rrsig(&mut s, &rrsig, now).expect("failed to format the record");
+            assert_eq!(s, printed);
         }
     }
 }
