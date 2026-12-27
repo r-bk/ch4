@@ -30,7 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `+noadflag` to clear it.
 - read `ds`, `sshfp`, `tlsa`, `naptr`, `svcb`, `https`, `dnskey`, `rrsig`,
   `nsec`, `nsec3`, `nsec3param`, `cds` and `cdnskey` as query types, as dig
-  does. Until now they were read as query names.
+  does. Until now they were read as query names. A query name of one of them
+  needs a trailing dot, e.g. `ch4 ds.`.
 - print the `DS`, `SSHFP`, `TLSA`, `NAPTR`, `SVCB`, `HTTPS`, `DNSKEY`, `RRSIG`,
   `NSEC`, `NSEC3`, `NSEC3PARAM`, `CDS` and `CDNSKEY` types by name, such as
   `HTTPS` instead of `TYPE65`. Files written by `--save` name these types too,
