@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.24.0] - 2026-12-28
 
 ### Added
 
@@ -674,4 +674,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.22.0]: https://github.com/r-bk/ch4/compare/v0.21.0...v0.22.0
 [0.23.0]: https://github.com/r-bk/ch4/compare/v0.22.0...v0.23.0
 [0.23.1]: https://github.com/r-bk/ch4/compare/v0.23.0...v0.23.1
-[Unreleased]: https://github.com/r-bk/ch4/compare/v0.23.1...HEAD
+[0.24.0]: https://github.com/r-bk/ch4/compare/v0.23.1...v0.24.0
