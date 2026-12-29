@@ -1128,9 +1128,9 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rsdns"
-version = "0.30.1"
+version = "0.31.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b23f3bd63153c51f458de8291364305c488ce7d5a074c926421a3a07bff76f0"
+checksum = "617a418436d021a76d946353d3340bdf6bd052ea6a3c3a164ce6061298a63ff7"
 dependencies = [
  "arrayvec",
  "prettyplease 0.3.0",
