@@ -7,6 +7,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- upgrade to `rsdns v0.31.0`
+- read `rp`, `loc`, `cert`, `dname`, `ipseckey`, `dhcid`, `smimea`,
+  `openpgpkey`, `uri`, `afsdb`, `nsap`, `key`, `px`, `gpos`, `kx`, `apl`,
+  `csync`, `zonemd`, `hip`, `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48`, `eui64`
+  and `resinfo` as query types, as dig does. Until now they were read as query
+  names. A query name of one of them needs a trailing dot, e.g. `ch4 key.`.
+  `+short` fails on them with `unsupported qtype`.
+- refuse `nxname`, `tkey`, `tsig` and `ixfr` as query types, as `axfr`. Until
+  now they were read as query names. A query name of one of them needs a
+  trailing dot too, e.g. `ch4 tsig.`.
+- print the `RP`, `LOC`, `CERT`, `DNAME`, `IPSECKEY`, `DHCID`, `SMIMEA`,
+  `OPENPGPKEY`, `URI`, `AFSDB`, `NSAP`, `KEY`, `PX`, `GPOS`, `KX`, `APL`,
+  `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48`, `EUI64`
+  and `RESINFO` types by name, such as `RP` instead of `TYPE17`. Their record
+  data is still printed in the generic form, such as `\# 4 01020304`. Files
+  written by `--save` name these types too, and older versions of ch4 read no
+  query type from them.
+- print the `NXNAME` type in the bitmap of an `NSEC` or `NSEC3` record by name,
+  although dig 9.20 prints `TYPE128`.
+
 ## [0.24.0] - 2026-12-28
 
 ### Added
@@ -675,3 +699,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.23.0]: https://github.com/r-bk/ch4/compare/v0.22.0...v0.23.0
 [0.23.1]: https://github.com/r-bk/ch4/compare/v0.23.0...v0.23.1
 [0.24.0]: https://github.com/r-bk/ch4/compare/v0.23.1...v0.24.0
+[Unreleased]: https://github.com/r-bk/ch4/compare/v0.24.0...HEAD
