@@ -17,6 +17,7 @@ ch4 is a DNS client tool in the spirit of dig: it sends queries with
 | `templates/`, `build.rs`                | the code of `main`, generated at build             |
 | `tighterror.kdl`                        | the errors, generated at build                     |
 | `dep/rsdns`                             | rsdns as a submodule                               |
+| `tests/dig/`                            | the comparison of the output with dig's            |
 | `.github/workflows/ci.yml`              | the CI, on every pull request and on `main`        |
 | `.github/workflows/ci-custom-rsdns.yml` | the CI against `dep/rsdns`, on `*_custom` branches |
 | `deny.toml`                             | dependency policy, checked by cargo-deny           |
@@ -31,10 +32,14 @@ The CI runs on every pull request. Before pushing, run at least:
   with `--no-default-features --features net-std` and with
   `--no-default-features --features net-smol`, with no warnings
 - `cargo test`, with the same four feature sets
+- `tests/dig/compare.sh target/debug/ch4` after `cargo build`, which needs
+  Docker: it serves records of every type with BIND and compares the
+  output of ch4 with dig's
 
 A build has exactly one of the `net-*` features. The CI builds, runs and
 tests each of them on Linux and Windows, on stable, beta and the
-oldest supported Rust, and runs cargo-deny.
+oldest supported Rust, runs cargo-deny, and compares the output with
+dig's on Linux.
 
 ## Code
 
@@ -63,7 +68,8 @@ oldest supported Rust, and runs cargo-deny.
   send terminal control sequences. rsdns escapes names; `src/fmt/rdata.rs`
   escapes the text in record data.
 - Print as dig does: the same layout, the same record data and the same
-  escapes. Compare new output with dig's.
+  escapes. Compare new output with dig's. When ch4 starts to print the
+  data of a type, add the type to `printed` in `tests/dig/compare.sh`.
 - `build.rs` generates `main` from `templates/`, once async and once sync.
   Edit the template, never the generated code.
 - `build.rs` generates the errors from `tighterror.kdl` with
@@ -134,6 +140,7 @@ The title is `topic: subject`.
   | `dep`                         | the `dep/rsdns` submodule alone          |
   | `cargo`                       | manifests, `Cargo.lock` and dependencies |
   | `deny`                        | `deny.toml`                              |
+  | `tests`                       | `tests/`                                 |
   | `ci`                          | `.github/workflows/`                     |
   | `github`                      | other GitHub settings in `.github/`      |
   | `readme`                      | `README.md`                              |
