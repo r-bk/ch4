@@ -1051,11 +1051,11 @@ mod tests {
                 "ns-ext.isc.org. A RRSIG NSEC",
             ),
             // the compact denial of a name that does not exist, with the
-            // NXNAME type 128, which dig does not name either
+            // NXNAME type, which dig 9.20 prints as TYPE128
             (
                 "\\000.a.example.",
-                &[Type::RRSIG, Type::NSEC, Type::from(128)],
-                "\\000.a.example. RRSIG NSEC TYPE128",
+                &[Type::RRSIG, Type::NSEC, Type::NXNAME],
+                "\\000.a.example. RRSIG NSEC NXNAME",
             ),
             // the last record of a chain points back to the apex
             (
