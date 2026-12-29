@@ -1,0 +1,6 @@
+; MD and MF records. BIND refuses them in the file of a primary zone, so
+; named.conf serves this zone as a secondary one.
+obsolete.example. 3600 IN SOA ns.example. hostmaster.example. 2026123001 7200 3600 1209600 300
+obsolete.example. 3600 IN NS ns.example.
+md.obsolete.example. 3600 IN MD madname.example.
+mf.obsolete.example. 3600 IN MF madname.example.

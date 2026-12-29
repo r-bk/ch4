@@ -1,0 +1,124 @@
+; Records of every data type that rsdns reads, but MD and MF, which BIND
+; refuses in a primary zone and obsolete.zone holds, and RRSIG and NSEC3,
+; which BIND sends only from the signed nsec3.zone.
+;
+; No record holds the dohpath key of SVCB or the NXNAME type in a bitmap: ch4
+; names them as BIND does on its main branch, while dig 9.20 prints key7 and
+; TYPE128.
+$TTL 3600
+example. 3600 IN SOA ns.example. hostmaster.example. 2026123001 7200 3600 1209600 300
+example. 3600 IN NS ns.example.
+ns.example. 3600 IN A 192.0.2.53
+a.example. 3600 IN A 192.0.2.1
+a.example. 3600 IN A 198.51.100.255
+cname.example. 3600 IN CNAME target.example.
+mb.example. 3600 IN MB madname.example.
+mg.example. 3600 IN MG mgmname.example.
+mr.example. 3600 IN MR newname.example.
+null.example. 3600 IN NULL \# 4 0102feff
+null-empty.example. 3600 IN NULL \# 0
+wks.example. 3600 IN WKS 192.0.2.1 6 21 25 80 443
+ptr.example. 3600 IN PTR host.example.
+ptr-escape.example. 3600 IN PTR \(a\)\.b\032c\\.example.
+hinfo.example. 3600 IN HINFO "x86\"64" "Linux\010"
+minfo.example. 3600 IN MINFO rmailbx.example. emailbx.example.
+mx.example. 3600 IN MX 10 mail.example.
+mx.example. 3600 IN MX 0 .
+txt.example. 3600 IN TXT "v=spf1 -all"
+txt.example. 3600 IN TXT "a\"b\\c"
+txt.example. 3600 IN TXT "sp ace~\031\000"
+txt.example. 3600 IN TXT "\027[2Jx\127"
+txt.example. 3600 IN TXT "caf\195\169"
+txt.example. 3600 IN TXT ""
+aaaa.example. 3600 IN AAAA 2001:db8::1
+aaaa.example. 3600 IN AAAA ::ffff:192.0.2.1
+srv.example. 3600 IN SRV 10 60 5060 sip.example.
+spf.example. 3600 IN SPF "v=spf1 \"x\" -all\027"
+caa.example. 3600 IN CAA 0 issue "letsencrypt.org"
+caa.example. 3600 IN CAA 128 iodef "mailto:a\"b@example.com"
+ds.example. 3600 IN DS 2371 13 2 789B34CAF54F2E220ACD941E71B88D5836866D0D858B63549E94BE2CACC67F5B
+ds.example. 3600 IN DS 65535 200 200 7EF28F2D9903959F63D3D893DCE752779C84162917EC8FF1AF4A6422D367E18D5EB6DFA465A5331F758E793EA95A94EB0D15B62A92A709A593A44ED2279662E3
+sshfp.example. 3600 IN SSHFP 4 2 954580C351A904BA16E856BAB99431E06AD96A3A1E1F1C564C14FB7FA4123E95
+tlsa.example. 3600 IN TLSA 3 1 1 D166F4677BE0D2FB1270D7E37FDB6EFF60101282817C6A76D58548A61AA13BCE
+tlsa.example. 3600 IN TLSA 0 0 0 14FDC62FDC6B54AC97F1A1D76E89ADC8FE268F6116CA41891E55EDF1CEC76F016C5006833BCAC3711B6752A9F1E10D281139FA834715B9280598B1262BE8C3699FC677F9CC30
+naptr.example. 3600 IN NAPTR 100 10 "S" "SIP+D2U" "" _sip._udp.example.
+naptr.example. 3600 IN NAPTR 100 20 "u" "E2U+sip" "!^.*$!sip:info@example.com!" .
+svcb.example. 3600 IN SVCB 1 svc.example. alpn=h2,h3 port=8443 ipv4hint=192.0.2.1,192.0.2.2 ipv6hint=2001:db8::1
+svcb.example. 3600 IN SVCB 0 alias.example.
+svcb-escape.example. 3600 IN SVCB 16 foo.example.org. alpn="f\\\\oo\\,bar,h2"
+svcb-key.example. 3600 IN SVCB 1 foo.example.com. key667="hello\210qoo"
+svcb-keys.example. 3600 IN SVCB 1 . mandatory=key8,key11 key8 key10="\003dns" key11
+https.example. 3600 IN HTTPS 1 . alpn=h3 no-default-alpn ech=ACYnOrve1OMiZJr12DxVvlNaTKf9rYQCVgKfPTj59yZ90pa2dVwAGw== mandatory=alpn
+dnskey.example. 3600 IN DNSKEY 257 3 13 oO+c4eLISIC5rkTdKklakr5lsy8nzluovqdZmQsKLbcyUV39JztY9XGbz3n6cZ68dafnzM2gkeDSBoBe6rrOxg==
+dnskey.example. 3600 IN DNSKEY 256 3 8 Dk8i6rGfLoT3cfQhTHojmUMYU8uGCX1QMWkQoik+ih+TWEzUQim6AU/STm6Y9yLAVlODyJvNqFfGH9gOjgmbTitQOwd2dgT0XufCrFhgNvO2nNMTbIKd9K0qeKE1E6XztClaFv9/E2YkrEadOwAkc4wJEQX0Sm24f7CYxs4RWNP8IJiQat+kWW0J9d+NqdDRpGuDjywPzoaTQ6AsVC9sgW7/Oq4E6WhVL30wOqGXTSZbDVxphhGmqLpTV24ZG1Idhvw1ZkbI9f2ludzPEhNcTrdwl3m6Y7DEujlyYbJebAoNPGGXpP4VnMlTR8Dts7YC5EXlD9ZsOqmXGyj2Uh9ce6oKC8M=
+cdnskey.example. 3600 IN CDNSKEY 257 3 13 33ZGFURdknfeoL5XsLCEqxBNu2T98T0lZFFJRxqxKRhMWoYdl/OPa/GQH0eT1RcBsbgkZt0o2RCRZWRYZykvBQ==
+cdnskey.example. 3600 IN CDNSKEY 0 3 0 AA==
+nsec.example. 3600 IN NSEC nsec2.example. A NS SOA MX TXT AAAA RRSIG NSEC DNSKEY TYPE1234
+nsec2.example. 3600 IN NSEC example. TXT
+nsec3param.example. 3600 IN NSEC3PARAM 1 0 0 -
+nsec3param.example. 3600 IN NSEC3PARAM 1 1 10 AABBCCDD
+cds.example. 3600 IN CDS 2371 13 2 0195D9212FAD56661F1F2147DF4535A6AD8D443C240250168BD99BB74EB9E97E
+cds.example. 3600 IN CDS 0 0 0 00
+rp.example. 3600 IN RP mbox.example. txt.example.
+rp.example. 3600 IN RP . .
+loc.example. 3600 IN LOC 51 28 38.000 N 0 0 5.300 W 46.00m 1m 10000m 10m
+loc.example. 3600 IN LOC 33 51 25.512 S 151 12 54.000 E -10.50m 0.10m 0.00m 90000000m
+loc.example. 3600 IN LOC 0 0 0.000 N 180 0 0.000 E 42849672.95m 0m 0m 0m
+cert.example. 3600 IN CERT PKIX 12345 RSASHA256 51f3DWOF56pSm1KhmaFr95WJvFShMXeoY1rhMZ4QAhcBW3J9vsnFe+LdlC2vFjFeHNACyFPeFnG/r7JDALG6McFt+rTdLshQLOXGaw0vkjNAQengstCizZ7KNK7AJ/nevHRT25E/qxJ5XvV2tdjh1T/9Bty38I9kSKq4Tof3RfrF9LIQ3oJfWgnrnEMXAXeuT6Gn5naMHCAS4Th8c/IgU1lkAmNhcAf3p7KHz0OtPICHMR2sHMQjaX8Z+sa7IytL5NvAN1dJEVbp8eG73X6AigOIy6qSPVBgUsdCXmAkJJwPKeswA46HZGA7gsyKiwM0zLlT+69h+31UVqoQa2DupUFXutzmuqcn6/iLhU45guD66iuJvzKaBFHEWsT2WxCjcHzMVWHw6prGi6rf
+cert.example. 3600 IN CERT 65000 0 200 ahIcYRH8qoMdQA==
+cert.example. 3600 IN CERT URI 1 PRIVATEOID vxrN1r5/suC7yw3GQUbx0IBW47k=
+cert-names.example. 3600 IN CERT SPKI 1 RSAMD5 AQID
+cert-names.example. 3600 IN CERT PGP 2 DH AQID
+cert-names.example. 3600 IN CERT IPKIX 3 DSA AQID
+cert-names.example. 3600 IN CERT ISPKI 4 RSASHA1 AQID
+cert-names.example. 3600 IN CERT IPGP 5 NSEC3DSA AQID
+cert-names.example. 3600 IN CERT ACPKIX 6 NSEC3RSASHA1 AQID
+cert-names.example. 3600 IN CERT IACPKIX 7 RSASHA512 AQID
+cert-names.example. 3600 IN CERT OID 8 ECCGOST AQID
+cert-names.example. 3600 IN CERT SPKI 9 ECDSAP256SHA256 AQID
+cert-names.example. 3600 IN CERT PGP 10 ECDSAP384SHA384 AQID
+cert-names.example. 3600 IN CERT IPKIX 11 ED25519 AQID
+cert-names.example. 3600 IN CERT ISPKI 12 ED448 AQID
+cert-names.example. 3600 IN CERT IPGP 13 INDIRECT AQID
+cert-names.example. 3600 IN CERT ACPKIX 14 PRIVATEDNS AQID
+cert-names.example. 3600 IN CERT IACPKIX 15 17 AQID
+cert-names.example. 3600 IN CERT OID 16 23 AQID
+dname.example. 3600 IN DNAME target.example.
+ipseckey.example. 3600 IN IPSECKEY 10 0 2 . vDRcS5tOIPwTj2YB3NCK/1UON0XQjOclpoTgVwuugYKFxq8eWtqHM3k0Mv2N0T/H3+/lU/NZkrOOJOFil8WF76sfpuy/sUhwd7wmhNflk9VXzXHHkKBHguFtZ/Uz/VAggwhMog==
+ipseckey.example. 3600 IN IPSECKEY 10 1 2 192.0.2.38 y6i7Rygf771Ssbostzfu4fhfQKM=
+ipseckey.example. 3600 IN IPSECKEY 10 2 2 2001:db8::1 0UOZ7VVYc+Bh0EIPnlF7q090ods=
+ipseckey.example. 3600 IN IPSECKEY 10 3 2 gw.example. MxSwmVfgMZNoVyOhLw9FRiRahlc=
+dhcid.example. 3600 IN DHCID AAIBY2/AuCccgoJbsaxcQc9TUapptP69lOjxfNuVAA2kjEA=
+smimea.example. 3600 IN SMIMEA 3 0 1 18ADA18BEFF24C38A194819E1D02E38400B821851EE222F7D4EFF2FBA5166C55
+openpgpkey.example. 3600 IN OPENPGPKEY ypK1+hCLS9Zu17w1bdeGfOQ8XDsn9UrOMnV1VFZVIohAh22YKSzZyeiSyWwkxePp94yYtmKLYPhxYvmk3Um8/HCFePMMTXkcsu/LDZ51TSBg2mVTVjvxlUAQSmuww4sKqcJvy5lF2lCaPTd5MYXKyItjX6Eigw+Q6ei4csiU3visIt/MDUEJ/LSnQtdwlLn2a3bFJ0myZn2IMEWJ1/RfNAU1OzDYKkJqmN4zQr1Q6w7/k9Fw+lvH8AZygYr6WDocIa95UdpI8+M=
+uri.example. 3600 IN URI 10 1 "ftp://ftp1.example.com/public"
+uri.example. 3600 IN URI 65535 65535 "https://example.com/a\"b\\c\027"
+afsdb.example. 3600 IN AFSDB 1 afs.example.
+afsdb.example. 3600 IN AFSDB 65535 .
+nsap.example. 3600 IN NSAP 0x47.0005.80.005a00.0000.0001.e133.ffffff000162.00
+key.example. 3600 IN KEY 256 3 13 0JczpUL640RebzHJcsKDjDIdveABHazz/dtZVtZPso6U/NXI1VNXM2jlT7O7GeoEudplwZtIAcVGQzCplRr9Hw==
+key.example. 3600 IN KEY 49152 3 13
+px.example. 3600 IN PX 10 map822.example. mapx400.example.
+gpos.example. 3600 IN GPOS "-32.6882" "116.8652" "10.0"
+gpos.example. 3600 IN GPOS "\"1\"" "2\\" "\0273"
+kx.example. 3600 IN KX 10 kx.example.
+apl.example. 3600 IN APL 1:192.168.32.0/21 !1:192.168.38.0/28
+apl.example. 3600 IN APL 2:2001:db8::/32 !2:ff00::/8 1:0.0.0.0/0
+apl-empty.example. 3600 IN APL 
+csync.example. 3600 IN CSYNC 66 3 A NS AAAA
+csync.example. 3600 IN CSYNC 1 0
+zonemd.example. 3600 IN ZONEMD 2018031500 1 1 96F598DEE3663D0C5979A36C41F6209B83956C1B6E7011147CA474135AAF4153C2AA901BF9E9855FFD89BC0B6B7A5AAF
+zonemd.example. 3600 IN ZONEMD 1 200 200 27770C29154DE994B45D47FA
+hip.example. 3600 IN HIP 2 12DD63A582A31C40CD3B0554A26A6021 Yhb1B6HOj9P+Dd3AHJRiQUHB/ibf7OZI3XxnjCi7Ie1fQDO6vqFbl4eDgJcKK2x23X5JhknXWyGRQllMPMgcaStsBsCnT4S8PIUYTaEk8hiFL/WF2Vpce7jwxPc8cNfMzBJd2fP3sFxOWPVPhwImRkOf+Z5H76VQuxPhXm2moFNCdqIK rvs1.example. rvs2.example.
+hip.example. 3600 IN HIP 8 22BBA4057FA7ABD4C828515C1D5CABD1 A4C2SZxO0DJFciEmB6kAijVZd5EWZCYbGk7xrGzf1aQWW56DH5aXrTPn7KZ3GuIGb4XzZrS4eN+mrYxWN3XB5w==
+dsync.example. 3600 IN DSYNC CDS NOTIFY 5359 notify.example.
+dsync.example. 3600 IN DSYNC TYPE65000 200 0 .
+nid.example. 3600 IN NID 10 0014:4fff:ff20:ee64
+nid.example. 3600 IN NID 65535 0000:0000:0000:0001
+l32.example. 3600 IN L32 10 10.1.2.0
+l64.example. 3600 IN L64 10 2001:0db8:1140:1000
+lp.example. 3600 IN LP 10 l64-subnet1.example.
+eui48.example. 3600 IN EUI48 00-00-5e-00-53-2a
+eui64.example. 3600 IN EUI64 00-00-5e-ef-10-00-00-2a
+resinfo.example. 3600 IN RESINFO qnamemin exterr=15,16,17 "infourl=https://resolver.example.com/guide"
+resinfo2.example. 3600 IN RESINFO "a b" "\"q\"" "\027"
