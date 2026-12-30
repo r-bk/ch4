@@ -464,6 +464,13 @@ impl<W: Write> RDataFormatter<W, data::Kx> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Px> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Px) -> Result<()> {
+        write!(w, "{} {} {}", d.preference, d.map822, d.mapx400)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1309,5 +1316,18 @@ mod tests {
             exchanger: name("kx.example."),
         };
         assert_eq!(fmt(&kx), "65535 kx.example.");
+    }
+
+    // Exercises PX, printed as dig does: the preference, the RFC 822 domain
+    // and the X.400 domain. Simulates a mapping between two domains.
+    #[test]
+    fn px_prints_like_dig() {
+        // format a record and compare with dig
+        let px = data::Px {
+            preference: 10,
+            map822: name("map822.example."),
+            mapx400: name("mapx400.example."),
+        };
+        assert_eq!(fmt(&px), "10 map822.example. mapx400.example.");
     }
 }
