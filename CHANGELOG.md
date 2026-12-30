@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - print `RP`, `LOC`, `CERT`, `DNAME`, `IPSECKEY`, `DHCID`, `SMIMEA`,
   `OPENPGPKEY`, `URI`, `AFSDB`, `NSAP`, `KEY`, `PX`, `GPOS`, `KX`, `APL`,
-  `CSYNC`, `HIP` and `RESINFO` records as *dig* does, also with `+short`.
+  `CSYNC`, `ZONEMD`, `HIP` and `RESINFO` records as *dig* does, also with
+  `+short`.
 
 ### Changed
 
@@ -23,8 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `csync`, `zonemd`, `hip`, `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48`, `eui64`
   and `resinfo` as query types, as dig does. Until now they were read as query
   names. A query name of one of them needs a trailing dot, e.g. `ch4 key.`.
-  `+short` fails on `zonemd`, `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48` and
-  `eui64` with `unsupported qtype`.
+  `+short` fails on `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48` and `eui64` with
+  `unsupported qtype`.
 - refuse `nxname`, `tkey`, `tsig` and `ixfr` as query types, as `axfr`. Until
   now they were read as query names. A query name of one of them needs a
   trailing dot too, e.g. `ch4 tsig.`.
@@ -32,8 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OPENPGPKEY`, `URI`, `AFSDB`, `NSAP`, `KEY`, `PX`, `GPOS`, `KX`, `APL`,
   `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48`, `EUI64`
   and `RESINFO` types by name, such as `RP` instead of `TYPE17`. The data of
-  `ZONEMD`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48` and `EUI64` records is
-  still printed in the generic form, such as `\# 4 01020304`. Files written by
+  `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48` and `EUI64` records is still
+  printed in the generic form, such as `\# 4 01020304`. Files written by
   `--save` name these types too, and older versions of ch4 read no query type
   from them.
 - fail on a response with a malformed record of a type that ch4 now prints as
