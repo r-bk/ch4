@@ -2,7 +2,7 @@ use crate::errors::Result;
 use clap::Parser;
 use rsdns::{
     clients::{ClientConfig, EDns, ProtocolStrategy, Recursion},
-    records::Type,
+    records::{Class, Type},
 };
 use std::{
     net::{IpAddr, SocketAddr},
@@ -67,6 +67,9 @@ pub struct Args {
     pub qtype: Option<Type>,
 
     #[arg(skip)]
+    pub qclass: Class,
+
+    #[arg(skip)]
     pub qnames: Vec<String>,
 
     #[arg(skip)]
@@ -95,6 +98,13 @@ pub struct Args {
     ///                 An argument matching any of the supported query types
     ///                 is considered as query type. Trailing dot can be
     ///                 used to disambiguate a query name (A.).
+    ///
+    /// <qclass>      - query class (IN, CH, HS ...). IN is used by default.
+    ///                 An argument matching IN, CH, CHAOS, HS, HESIOD, NONE,
+    ///                 RESERVED0 or CLASS<n> is considered as query class.
+    ///                 ANY is considered as query type.
+    ///                 Trailing dot can be used to disambiguate a query
+    ///                 name (CH.).
     ///
     /// +udp          - sets the Udp protocol strategy. UDP is used by default.
     ///                 Truncated responses are retried using TCP.
@@ -246,6 +256,7 @@ impl Args {
         let mut compact_answers_ok = false;
         let mut qnames = Vec::new();
         let mut qtype = Type::A;
+        let mut qclass = Class::IN;
         let mut format = OutputFormat::Zone;
         let mut edns_enabled = true;
         let mut edns_version: u8 = 0;
@@ -299,6 +310,7 @@ impl Args {
                     }
                 },
                 s if let Ok(t) = Type::from_str(&s.to_uppercase()) => qtype = t,
+                s if let Some(class) = parse_class(s) => qclass = class,
                 s => {
                     if s.starts_with('+') {
                         eprintln!("bad option: {s}");
@@ -357,9 +369,27 @@ impl Args {
 
         self.config = config;
         self.qtype = Some(qtype);
+        self.qclass = qclass;
         self.qnames = qnames;
 
         Ok(())
+    }
+}
+
+fn parse_class(s: &str) -> Option<Class> {
+    match s.to_uppercase().as_str() {
+        "IN" => Some(Class::IN),
+        "CH" | "CHAOS" => Some(Class::CH),
+        "HS" | "HESIOD" => Some(Class::HS),
+        "NONE" => Some(Class::NONE),
+        "RESERVED0" => Some(Class::from(0)),
+        s => {
+            let value = s.strip_prefix("CLASS")?;
+            if !(1..=5).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            value.parse::<u16>().ok().map(Class::from)
+        }
     }
 }
 
@@ -390,6 +420,68 @@ mod tests {
         let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
         args.parse_args().expect("failed to read the options");
         args.config
+    }
+
+    // Reads the names, the type and the class of the query of a command line
+    // that names a nameserver, so that the nameservers of the system are not
+    // read.
+    fn query(opts: &[&str]) -> (Vec<String>, Type, Class) {
+        let argv = ["ch4", "@127.0.0.1"].iter().chain(opts);
+        let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
+        args.parse_args().expect("failed to read the options");
+        (args.qnames.clone(), args.qtype(), args.qclass)
+    }
+
+    // Exercises the class of the query, which ch4 reads as dig does: IN by
+    // default, a class name or CLASS<n> in any case, a query type before a
+    // class, and the last class of the command line. Simulates command lines
+    // with every class name that dig reads, with words that dig reads as
+    // names, and with ANY, which is a type and a class.
+    #[test]
+    fn query_class_follows_dig() {
+        let names = |name: &str| vec![name.to_string()];
+
+        // the class is IN by default
+        assert_eq!(query(&["x"]), (names("x"), Type::A, Class::IN));
+
+        // every class name that dig reads, in any case, and CLASS<n> with at
+        // most five digits
+        let classes = [
+            ("in", 1),
+            ("CH", 3),
+            ("chaos", 3),
+            ("hs", 4),
+            ("Hesiod", 4),
+            ("none", 254),
+            ("reserved0", 0),
+            ("class5", 5),
+            ("class00005", 5),
+            ("CLASS65535", 65535),
+        ];
+        for (word, class) in classes {
+            assert_eq!(
+                query(&["x", word]),
+                (names("x"), Type::A, Class::from(class)),
+                "{word}"
+            );
+        }
+
+        // words that dig reads as names: CS, the obsolete name of class 2,
+        // CLASS with no number, with a number above 65535 or with six digits,
+        // and a class name with a trailing dot
+        for word in ["cs", "class", "class65536", "class000005", "ch."] {
+            assert_eq!(query(&[word]), (names(word), Type::A, Class::IN), "{word}");
+        }
+
+        // ANY is read as the query type, not as the class
+        assert_eq!(query(&["x", "any"]), (names("x"), Type::ANY, Class::IN));
+
+        // the class may come anywhere and the last one wins
+        assert_eq!(
+            query(&["ch", "txt", "x"]),
+            (names("x"), Type::TXT, Class::CH)
+        );
+        assert_eq!(query(&["x", "hs", "ch"]), (names("x"), Type::A, Class::CH));
     }
 
     // Exercises the AD and CD flags of the query, which ch4 sets as dig does:

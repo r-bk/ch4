@@ -19,7 +19,6 @@ pub fn render(is_async: bool) -> TokenStream {
 
     quote! {
         use crate::{args::Args, errors::Result, fmt::Format};
-        use rsdns::records::Class;
         use std::time::SystemTime;
 
         #client_import
@@ -38,7 +37,7 @@ pub fn render(is_async: bool) -> TokenStream {
             for qname in args.qnames.iter() {
                 let now = SystemTime::now();
                 let size = client
-                    .query_raw(qname, args.qtype(), Class::IN, &mut buf) #await_kw ?;
+                    .query_raw(qname, args.qtype(), args.qclass, &mut buf) #await_kw ?;
                 let elapsed = now.elapsed().expect("time failed");
                 format.add(
                     Some(qname),
