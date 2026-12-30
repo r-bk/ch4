@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- print `RP`, `AFSDB`, `PX` and `KX` records as *dig* does, also with `+short`.
+- print `RP`, `DNAME`, `AFSDB`, `PX` and `KX` records as *dig* does, also with
+  `+short`.
 
 ### Changed
 
@@ -21,10 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `csync`, `zonemd`, `hip`, `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48`, `eui64`
   and `resinfo` as query types, as dig does. Until now they were read as query
   names. A query name of one of them needs a trailing dot, e.g. `ch4 key.`.
-  `+short` fails on `loc`, `cert`, `dname`, `ipseckey`, `dhcid`, `smimea`,
-  `openpgpkey`, `uri`, `nsap`, `key`, `gpos`, `apl`, `csync`, `zonemd`, `hip`,
-  `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48`, `eui64` and `resinfo` with
-  `unsupported qtype`.
+  `+short` fails on `loc`, `cert`, `ipseckey`, `dhcid`, `smimea`, `openpgpkey`,
+  `uri`, `nsap`, `key`, `gpos`, `apl`, `csync`, `zonemd`, `hip`, `dsync`, `nid`,
+  `l32`, `l64`, `lp`, `eui48`, `eui64` and `resinfo` with `unsupported qtype`.
 - refuse `nxname`, `tkey`, `tsig` and `ixfr` as query types, as `axfr`. Until
   now they were read as query names. A query name of one of them needs a
   trailing dot too, e.g. `ch4 tsig.`.
@@ -32,11 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OPENPGPKEY`, `URI`, `AFSDB`, `NSAP`, `KEY`, `PX`, `GPOS`, `KX`, `APL`,
   `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48`, `EUI64`
   and `RESINFO` types by name, such as `RP` instead of `TYPE17`. The data of
-  `LOC`, `CERT`, `DNAME`, `IPSECKEY`, `DHCID`, `SMIMEA`, `OPENPGPKEY`, `URI`,
-  `NSAP`, `KEY`, `GPOS`, `APL`, `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`,
-  `L64`, `LP`, `EUI48`, `EUI64` and `RESINFO` records is still printed in the
-  generic form, such as `\# 4 01020304`. Files written by `--save` name these
-  types too, and older versions of ch4 read no query type from them.
+  `LOC`, `CERT`, `IPSECKEY`, `DHCID`, `SMIMEA`, `OPENPGPKEY`, `URI`, `NSAP`,
+  `KEY`, `GPOS`, `APL`, `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`,
+  `LP`, `EUI48`, `EUI64` and `RESINFO` records is still printed in the generic
+  form, such as `\# 4 01020304`. Files written by `--save` name these types too,
+  and older versions of ch4 read no query type from them.
 - fail on a response with a malformed record of a type that ch4 now prints as
   dig does, such as an `RP` record that ends in the middle of a name. Until now
   ch4 printed its data in the generic form, as `+gen` still does.
