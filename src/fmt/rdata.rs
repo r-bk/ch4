@@ -647,6 +647,17 @@ impl<W: Write> RDataFormatter<W, data::Openpgpkey> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Smimea> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Smimea) -> Result<()> {
+        write!(
+            w,
+            "{} {} {} ",
+            d.certificate_usage, d.selector, d.matching_type
+        )?;
+        write_hex(w, &d.association_data)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1838,5 +1849,24 @@ mod tests {
             };
             assert_eq!(fmt(&openpgpkey), printed);
         }
+    }
+
+    // Exercises SMIMEA, printed as TLSA, as dig does: the certificate usage,
+    // the selector and the matching type as numbers, and the certificate
+    // association data in uppercase hex with a space after every 56 digits.
+    // Simulates the SHA-256 digest of a public key.
+    #[test]
+    fn smimea_prints_like_tlsa() {
+        // format a record and compare with dig
+        let smimea = data::Smimea {
+            certificate_usage: 3.into(),
+            selector: 1.into(),
+            matching_type: 1.into(),
+            association_data: (0..32).collect(),
+        };
+        assert_eq!(
+            fmt(&smimea),
+            "3 1 1 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C1D1E1F"
+        );
     }
 }
