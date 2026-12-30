@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   e.g. `ch4 version.bind TXT CH`. `+rust` names the class in the comment above
   the array. `+short` fails on a query of class `ANY` or `NONE`, while *dig*
   prints the records of any class.
+- name the nameserver by a host name, e.g. `ch4 @ns1.example.com example.com`,
+  as with *dig*. ch4 resolves the name with the resolver of the OS and queries
+  the first of its addresses, where *dig* tries each address in turn. An IPv6
+  address may carry a zone, e.g. `@fe80::1%eth0`. An IPv4 address in a short
+  form, e.g. `@8.8.8`, is read as the resolver of the OS reads it: as `8.8.0.8`
+  on Linux, as with *dig*, while Windows refuses it.
 
 ### Changed
 
