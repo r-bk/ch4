@@ -167,6 +167,13 @@ impl<'a> Format<'a> {
             Type::NINFO => Self::short_rrset::<data::Ninfo>(msg),
             Type::AVC => Self::short_rrset::<data::Avc>(msg),
             Type::WALLET => Self::short_rrset::<data::Wallet>(msg),
+            Type::RT => Self::short_rrset::<data::Rt>(msg),
+            Type::NSAP_PTR if qclass.is_some_and(|c| c != Class::IN) => {
+                RecordSet::<data::NsapPtr>::from_msg(msg)?;
+                Err(rsdns::Error::from(rsdns::errors::kind::UNSUPPORTED_CLASS).into())
+            }
+            Type::NSAP_PTR => Self::short_rrset::<data::NsapPtr>(msg),
+            Type::TALINK => Self::short_rrset::<data::Talink>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
@@ -368,6 +375,53 @@ mod tests {
         let mut refused = aaaa_response(b"\x00\x03");
         refused[3] = 0x85;
         let err = format.short(&refused).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("bad response code: REFUSED")
+        );
+    }
+
+    // Exercises +short on NSAP-PTR, which rsdns reads in every class, while
+    // dig reads it in class IN alone and ch4 prints it in the generic form
+    // in another class, so that +short fails on it in another class, after
+    // it checks the response code. Simulates the responses to queries for
+    // NSAP-PTR records of the classes IN and CH, and a refused query of
+    // class CH.
+    #[test]
+    fn short_fails_on_nsap_ptr_of_other_class() {
+        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        args.qtype = Some(Type::NSAP_PTR);
+        let format = Format::new(&args);
+        let response = |rcode: u8, class: &[u8; 2]| {
+            let mut msg = Vec::new();
+            // header: id 0, response with rd and ra and the response code
+            // rcode, one question, one answer
+            msg.extend_from_slice(b"\x00\x00\x81");
+            msg.push(0x80 | rcode);
+            msg.extend_from_slice(b"\x00\x01\x00\x01\x00\x00\x00\x00");
+            // question: example. NSAP-PTR of class class
+            msg.extend_from_slice(b"\x07example\x00\x00\x17");
+            msg.extend_from_slice(class);
+            // answer: a pointer to example., NSAP-PTR of class class, TTL
+            // 300, host.
+            msg.extend_from_slice(b"\xc0\x0c\x00\x17");
+            msg.extend_from_slice(class);
+            msg.extend_from_slice(b"\x00\x00\x01\x2c\x00\x06\x04host\x00");
+            msg
+        };
+
+        // the NSAP-PTR record of class IN prints
+        assert!(format.short(&response(0, b"\x00\x01")).is_ok());
+
+        // the NSAP-PTR record of class CH fails
+        let err = format.short(&response(0, b"\x00\x03")).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("class is not supported")
+        );
+
+        // the refusal of a query of class CH fails on its response code
+        let err = format.short(&response(5, b"\x00\x03")).err();
         assert_eq!(
             err.map(|e| e.to_string()).as_deref(),
             Some("bad response code: REFUSED")
