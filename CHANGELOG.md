@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OPENPGPKEY`, `URI`, `AFSDB`, `NSAP`, `KEY`, `PX`, `GPOS`, `KX`, `APL`,
   `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48`, `EUI64`
   and `RESINFO` records as *dig* does, also with `+short`.
+- query a class other than `IN`, named on the command line as *dig* names it,
+  e.g. `ch4 version.bind TXT CH`. `+rust` names the class in the comment above
+  the array. `+short` fails on a query of class `ANY` or `NONE`, while *dig*
+  prints the records of any class.
 
 ### Changed
 
@@ -54,6 +58,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name these types too, and older versions of ch4 read no query type from them.
 - print class 2 as `CLASS2` instead of `CS`, and class 254 as `NONE` instead of
   `CLASS254`, as dig does.
+- read `in`, `ch`, `chaos`, `hs`, `hesiod`, `none`, `reserved0` and `class<n>`
+  as query classes, in any case, as dig does. Until now they were read as query
+  names. A query name of one of them needs a trailing dot, e.g. `ch4 ch.`.
+  `any` stays a query type.
+- print class 0 as `RESERVED0`, as dig does. Until now ch4 printed it as
+  `CLASS0`.
+- print the data of `AAAA`, `APL`, `DHCID`, `HTTPS`, `KX`, `NSAP`, `PX`, `SRV`,
+  `SVCB` and `WKS` records of a class other than `IN`, and of `A` records of a
+  class other than `IN` and `HS`, in the generic form, as dig does but for `A`
+  records of class `CH`, whose name and Chaosnet address dig prints. Until now
+  ch4 printed them as in class `IN`, and an `A` record of class `CH` as a wrong
+  address. `+short` fails on them.
 
 ## [0.24.0] - 2026-12-28
 
