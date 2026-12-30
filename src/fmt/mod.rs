@@ -140,6 +140,7 @@ impl<'a> Format<'a> {
             Type::NSAP => Self::short_rrset::<data::Nsap>(msg),
             Type::APL => Self::short_rrset::<data::Apl>(msg),
             Type::CSYNC => Self::short_rrset::<data::Csync>(msg),
+            Type::ZONEMD => Self::short_rrset::<data::Zonemd>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

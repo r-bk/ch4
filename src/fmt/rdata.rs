@@ -743,6 +743,13 @@ impl<W: Write> RDataFormatter<W, data::Csync> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Zonemd> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Zonemd) -> Result<()> {
+        write!(w, "{} {} {} ", d.serial, d.scheme, d.hash_algorithm)?;
+        write_hex(w, &d.digest)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2129,6 +2136,43 @@ mod tests {
                 types,
             };
             assert_eq!(fmt(&csync), printed);
+        }
+    }
+
+    // Exercises ZONEMD, printed as dig does: the serial, the scheme and the
+    // hash algorithm as numbers, and the digest in uppercase hex with a
+    // space after every 56 digits. Simulates a SHA-384 digest and a scheme
+    // and algorithm that have no name.
+    #[test]
+    fn zonemd_prints_like_dig() {
+        let cases = [
+            // a SHA-384 digest, longer than one split
+            (
+                2018031500,
+                1,
+                1,
+                (0..48).collect::<Vec<u8>>(),
+                "2018031500 1 1 000102030405060708090A0B0C0D0E0F101112131415161718191A1B \
+                 1C1D1E1F202122232425262728292A2B2C2D2E2F",
+            ),
+            // a scheme and an algorithm with no name
+            (
+                1,
+                200,
+                200,
+                (0..12).collect(),
+                "1 200 200 000102030405060708090A0B",
+            ),
+        ];
+        for (serial, scheme, hash_algorithm, digest, printed) in cases {
+            // format a record of the case and compare with dig
+            let zonemd = data::Zonemd {
+                serial,
+                scheme: scheme.into(),
+                hash_algorithm: hash_algorithm.into(),
+                digest,
+            };
+            assert_eq!(fmt(&zonemd), printed);
         }
     }
 }
