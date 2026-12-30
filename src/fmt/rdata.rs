@@ -1017,6 +1017,42 @@ impl<W: Write> RDataFormatter<W, data::Amtrelay> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Eid> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Eid) -> Result<()> {
+        if d.endpoint_identifier.is_empty() {
+            return Err(rsdns::Error::from(rsdns::errors::kind::BAD_RECORD_DATA).into());
+        }
+        write_hex(w, &d.endpoint_identifier)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Nimloc> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nimloc) -> Result<()> {
+        if d.locator.is_empty() {
+            return Err(rsdns::Error::from(rsdns::errors::kind::BAD_RECORD_DATA).into());
+        }
+        write_hex(w, &d.locator)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Atma> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Atma) -> Result<()> {
+        match &d.address {
+            data::AtmaAddress::Aesa(address) => {
+                for b in address {
+                    write!(w, "{b:02x}")?;
+                }
+            }
+            data::AtmaAddress::E164(address) => {
+                w.write_char('+')?;
+                write_tag(w, address)?;
+            }
+            _ => return kind::FORMAT.into(),
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2991,6 +3027,85 @@ mod tests {
                 relay,
             };
             assert_eq!(fmt(&amtrelay), printed);
+        }
+    }
+
+    // Exercises EID and NIMLOC, printed as dig does: the data in uppercase
+    // hex with a space after every 56 digits. dig refuses a record without
+    // data, and ch4 fails on it. Simulates the first examples of
+    // draft-ietf-nimrod-dns-01 section 3, an endpoint identifier longer than
+    // 28 octets, and records without data.
+    #[test]
+    fn eid_and_nimloc_print_like_dig() {
+        let cases = [
+            (
+                vec![0xe3, 0x2c, 0x6f, 0x78, 0x16, 0x3a, 0x93, 0x48],
+                "E32C6F78163A9348",
+            ),
+            (
+                (0..32).collect(),
+                "000102030405060708090A0B0C0D0E0F101112131415161718191A1B \
+                 1C1D1E1F",
+            ),
+        ];
+        for (endpoint_identifier, printed) in cases {
+            // format an EID record of the case and compare with dig
+            let eid = data::Eid {
+                endpoint_identifier,
+            };
+            assert_eq!(fmt(&eid), printed);
+        }
+
+        // format a NIMLOC record and compare with dig
+        let nimloc = data::Nimloc {
+            locator: vec![0x32, 0x25, 0x1a, 0x03, 0x00, 0x67],
+        };
+        assert_eq!(fmt(&nimloc), "32251A030067");
+
+        // an EID and a NIMLOC record without data fail as malformed, as dig
+        // refuses them
+        let eid = data::Eid {
+            endpoint_identifier: vec![],
+        };
+        let err = RDataFmt::fmt(&mut String::new(), &eid)
+            .err()
+            .map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("record data is malformed"));
+        let nimloc = data::Nimloc { locator: vec![] };
+        let err = RDataFmt::fmt(&mut String::new(), &nimloc)
+            .err()
+            .map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("record data is malformed"));
+    }
+
+    // Exercises ATMA, printed as dig does: an AESA address in lowercase hex
+    // without spaces, and an E.164 address as + and its digits. dig refuses
+    // an E.164 address that holds anything but digits, and ch4 prints it
+    // with the escapes of a CAA tag. Simulates the AESA address and the
+    // E.164 number of AF-DANS-0152.000 section 4.6, and an E.164 address
+    // that a server controls.
+    #[test]
+    fn atma_prints_like_dig() {
+        let aesa =
+            b"\x39\x24\x6f\x00\x0e\x7c\x9c\x03\x12\x00\x01\x00\x01\x00\x00\x12\x34\x56\x78\x00";
+        let cases = [
+            (
+                data::AtmaAddress::Aesa(aesa.to_vec()),
+                "39246f000e7c9c03120001000100001234567800",
+            ),
+            (
+                data::AtmaAddress::E164(b"3584001234567".to_vec()),
+                "+3584001234567",
+            ),
+            (
+                data::AtmaAddress::E164(b"1\x1b\"2".to_vec()),
+                "+1\\027\\\"2",
+            ),
+        ];
+        for (address, printed) in cases {
+            // format a record of the case and compare with dig
+            let atma = data::Atma { address };
+            assert_eq!(fmt(&atma), printed);
         }
     }
 }

@@ -21,7 +21,7 @@ printed=" A NS CNAME SOA PTR HINFO MX TXT AAAA SRV SPF CAA DS SSHFP TLSA NAPTR
  DNAME LOC GPOS RESINFO CERT KEY IPSECKEY DHCID OPENPGPKEY SMIMEA HIP URI NSAP
  APL CSYNC ZONEMD DSYNC NID L32 L64 LP EUI48 EUI64 MD MF MB MG MR MINFO NULL
  WKS X25 ISDN NINFO AVC WALLET RT NSAP-PTR TALINK SIG NXT DLV TA RKEY A6
- AMTRELAY "
+ AMTRELAY EID NIMLOC ATMA "
 
 is_printed() {
     [[ $printed == *[[:space:]]$1[[:space:]]* ]]
@@ -169,11 +169,13 @@ for question in "${questions[@]}"; do
     check "$owner $class $rtype" "$expected" "$actual"
 
     # print the record data alone with +short, for a printed type that the
-    # zones hold; +short fails on a LOC record of a version other than 0,
-    # which rsdns refuses, and on a record that dig prints in the generic form
-    # in its class, while dig prints them in the generic form
+    # zones hold; +short fails on a LOC record of a version other than 0 and
+    # an ATMA record of a format other than 0 and 1, which rsdns refuses, and
+    # on a record that dig prints in the generic form in its class, while dig
+    # prints them in the generic form
     if is_printed "$rtype" && ! is_generic_in "$class" "$rtype" &&
-        [[ $owner != nx.* && $owner != loc-v1.* ]]; then
+        [[ $owner != nx.* && $owner != loc-v1.* ]] &&
+        [[ $owner != atma-format2.* ]]; then
         expected=$(run_dig +short "$owner" "$rtype" "$class" | sort)
         actual=$(run_ch4 +short "$owner" "$rtype" "$class" | sort)
         check "$owner $class $rtype +short" "$expected" "$actual"
