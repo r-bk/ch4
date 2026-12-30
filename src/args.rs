@@ -5,7 +5,7 @@ use rsdns::{
     records::{Class, Type},
 };
 use std::{
-    net::{IpAddr, SocketAddr},
+    net::{SocketAddr, ToSocketAddrs},
     process::exit,
     str::FromStr,
     time::Duration,
@@ -90,7 +90,9 @@ pub struct Args {
     /// to be queried.
     ///
     ///
-    /// @<nameserver> - specifies the nameserver IP address.
+    /// @<nameserver> - specifies the nameserver, by IP address or by name.
+    ///                 A name is resolved by the resolver of the OS, and
+    ///                 the first of its addresses is used.
     ///                 If not specified, the first nameserver from OS
     ///                 configuration is used.
     ///
@@ -248,7 +250,7 @@ impl Args {
 
     fn parse_args(&mut self) -> Result<()> {
         let mut protocol_strategy = ProtocolStrategy::Udp;
-        let mut nameserver_ip_addr: Option<IpAddr> = None;
+        let mut nameserver_addr: Option<SocketAddr> = None;
         let mut recursion = Recursion::On;
         let mut authentic_data = true;
         let mut checking_disabled = false;
@@ -299,13 +301,21 @@ impl Args {
                     edns_version = get_param_val(s)
                 }
                 s if s.starts_with("+bufsize=") => edns_udp_payload_size = get_param_val(s),
-                s if s.starts_with('@') => match IpAddr::from_str(&s[1..]) {
-                    Ok(addr) => {
+                "@" => {
+                    eprintln!("no nameserver after @");
+                    exit(1);
+                }
+                s if s.starts_with('@') => match (&s[1..], self.port).to_socket_addrs() {
+                    Ok(mut addrs) => {
+                        let Some(addr) = addrs.next() else {
+                            eprintln!("failed to resolve nameserver {}: no address", &s[1..]);
+                            exit(1);
+                        };
                         self.nameservers.push(s[1..].to_string());
-                        nameserver_ip_addr = Some(addr)
+                        nameserver_addr = Some(addr)
                     }
-                    Err(_) => {
-                        eprintln!("failed to parse nameserver ip address");
+                    Err(e) => {
+                        eprintln!("failed to resolve nameserver {}: {e}", &s[1..]);
                         exit(1);
                     }
                 },
@@ -328,13 +338,14 @@ impl Args {
             exit(1);
         }
 
-        let nameserver_ip_addr =
-            nameserver_ip_addr.or_else(|| crate::os_nameservers().ok()?.first().copied());
-        let Some(addr) = nameserver_ip_addr else {
+        let nameserver = nameserver_addr.or_else(|| {
+            let addr = crate::os_nameservers().ok()?.first().copied()?;
+            Some(SocketAddr::from((addr, self.port)))
+        });
+        let Some(nameserver) = nameserver else {
             eprintln!("no nameservers");
             exit(1);
         };
-        let nameserver = SocketAddr::from((addr, self.port));
 
         let edns_enabled = edns_enabled || dnssec_ok;
         let edns = if edns_enabled {
@@ -412,6 +423,7 @@ impl OutputFormat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::IpAddr;
 
     // Reads the client configuration of a command line that names a
     // nameserver, so that the nameservers of the system are not read.
@@ -420,6 +432,54 @@ mod tests {
         let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
         args.parse_args().expect("failed to read the options");
         args.config
+    }
+
+    // Reads the address of the nameserver of a command line that names it as
+    // server.
+    fn nameserver(opts: &[&str]) -> SocketAddr {
+        let argv = ["ch4"].iter().chain(opts).chain(&["example.com"]);
+        let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
+        args.parse_args().expect("failed to read the options");
+        args.config.nameserver()
+    }
+
+    // Exercises the nameserver, which ch4 reads as dig does: an IP address,
+    // or a name that the resolver of the OS resolves, of which ch4 queries
+    // the first address, at the port of -p. Simulates an IPv4 and an IPv6
+    // address, an IPv6 address with a zone, an IPv4 address in the short
+    // form on Linux, the name localhost, and the port 5353.
+    #[test]
+    fn nameserver_by_address_or_name() {
+        // an IP address is read as it is, at port 53
+        for addr in ["192.0.2.1", "2001:db8::1"] {
+            let expected: IpAddr = addr.parse().expect("failed to parse the address");
+            assert_eq!(
+                nameserver(&[&format!("@{addr}")]),
+                SocketAddr::from((expected, 53))
+            );
+        }
+
+        // the zone of an IPv6 address is kept
+        let SocketAddr::V6(addr) = nameserver(&["@fe80::1%1"]) else {
+            panic!("the address is not an IPv6 address");
+        };
+        assert_eq!(
+            (*addr.ip(), addr.scope_id()),
+            ("fe80::1".parse().unwrap(), 1)
+        );
+
+        // an IPv4 address in the short form is read as the resolver of Linux
+        // reads it, while the resolver of Windows refuses it
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            nameserver(&["@8.8.8"]),
+            SocketAddr::from(([8, 8, 0, 8], 53))
+        );
+
+        // a name is resolved to an address of it, at the port of -p
+        let addr = nameserver(&["-p", "5353", "@localhost"]);
+        assert!(addr.ip().is_loopback());
+        assert_eq!(addr.port(), 5353);
     }
 
     // Reads the names, the type and the class of the query of a command line
