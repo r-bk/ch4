@@ -179,6 +179,8 @@ impl<'a> Format<'a> {
             Type::DLV => Self::short_rrset::<data::Dlv>(msg),
             Type::TA => Self::short_rrset::<data::Ta>(msg),
             Type::RKEY => Self::short_rrset::<data::Rkey>(msg),
+            Type::A6 => Self::short_rrset::<data::A6>(msg),
+            Type::AMTRELAY => Self::short_rrset::<data::Amtrelay>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

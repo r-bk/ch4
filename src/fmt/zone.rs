@@ -542,6 +542,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let rkey = mr.record_data::<Rkey>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &rkey)?;
                 }
+                Type::A6 => {
+                    let a6 = mr.record_data::<A6>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &a6)?;
+                }
+                Type::AMTRELAY => {
+                    let amtrelay = mr.record_data::<Amtrelay>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &amtrelay)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
