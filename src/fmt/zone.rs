@@ -398,6 +398,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let nsap = mr.record_data::<Nsap>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &nsap)?;
                 }
+                Type::APL => {
+                    let apl = mr.record_data::<Apl>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &apl)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

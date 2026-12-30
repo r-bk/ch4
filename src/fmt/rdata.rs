@@ -295,6 +295,24 @@ fn write_mnemonic<W: Write>(w: &mut W, mnemonic: Option<&str>, value: impl Displ
     Ok(())
 }
 
+fn apl_wire(d: &data::Apl) -> Result<Vec<u8>> {
+    let mut wire = Vec::new();
+    for item in &d.items {
+        let (family, address) = match &item.address {
+            data::AplAddress::Ipv4(address) => (1, address.octets().to_vec()),
+            data::AplAddress::Ipv6(address) => (2, address.octets().to_vec()),
+            data::AplAddress::Other { family, data } => (*family, data.clone()),
+            _ => return kind::FORMAT.into(),
+        };
+        let len = address.iter().rposition(|&b| b != 0).map_or(0, |i| i + 1);
+        wire.extend_from_slice(&family.to_be_bytes());
+        wire.push(item.prefix);
+        wire.push((u8::from(item.negation) << 7) | len as u8);
+        wire.extend_from_slice(&address[..len]);
+    }
+    Ok(wire)
+}
+
 pub trait RDataFormatter<W: Write, D: data::RData> {
     fn fmt(w: &mut W, d: &D) -> Result<()>;
 }
@@ -684,6 +702,35 @@ impl<W: Write> RDataFormatter<W, data::Nsap> for RDataFmt {
         w.write_str("0x")?;
         for b in &d.address {
             write!(w, "{b:02x}")?;
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Apl> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Apl) -> Result<()> {
+        let known = |item: &data::AplItem| {
+            matches!(
+                item.address,
+                data::AplAddress::Ipv4(_) | data::AplAddress::Ipv6(_)
+            )
+        };
+        if !d.items.iter().all(known) {
+            return write_generic(w, &apl_wire(d)?);
+        }
+        for (i, item) in d.items.iter().enumerate() {
+            if i > 0 {
+                w.write_char(' ')?;
+            }
+            if item.negation {
+                w.write_char('!')?;
+            }
+            match &item.address {
+                data::AplAddress::Ipv4(address) => write!(w, "1:{address}")?,
+                data::AplAddress::Ipv6(address) => write!(w, "2:{address}")?,
+                _ => return kind::FORMAT.into(),
+            }
+            write!(w, "/{}", item.prefix)?;
         }
         Ok(())
     }
@@ -1987,5 +2034,66 @@ mod tests {
             address: vec![0xab; 30],
         };
         assert_eq!(fmt(&nsap), format!("0x{}", "ab".repeat(30)));
+    }
+
+    // Exercises APL, printed as dig does: every item as its family, the
+    // address and the prefix, with ! before a negated one, and a record with
+    // an item of a family other than IPv4 and IPv6 in the generic form of RFC
+    // 3597. Simulates the first example of RFC 3123 section 8, IPv6 items,
+    // an empty record, and a record with an item of an unknown family.
+    #[test]
+    fn apl_prints_like_dig() {
+        let item = |negation, prefix, address| data::AplItem {
+            negation,
+            prefix,
+            address,
+        };
+        let ipv4 = |s: &str| data::AplAddress::Ipv4(s.parse().unwrap());
+        let ipv6 = |s: &str| data::AplAddress::Ipv6(s.parse().unwrap());
+        let cases = [
+            // the first example of RFC 3123 section 8
+            (
+                vec![
+                    item(false, 21, ipv4("192.168.32.0")),
+                    item(true, 28, ipv4("192.168.38.0")),
+                ],
+                "1:192.168.32.0/21 !1:192.168.38.0/28",
+            ),
+            // IPv6, and an IPv4 address of no octets
+            (
+                vec![
+                    item(false, 32, ipv6("2001:db8::")),
+                    item(true, 8, ipv6("ff00::")),
+                    item(false, 0, ipv4("0.0.0.0")),
+                ],
+                "2:2001:db8::/32 !2:ff00::/8 1:0.0.0.0/0",
+            ),
+            // no items
+            (vec![], ""),
+            // an item of family 3 makes the whole record generic: the family,
+            // the prefix, the negation bit and the length, and the data of
+            // every item, an IPv6 address and one of no octets among them
+            (
+                vec![
+                    item(false, 21, ipv4("192.168.32.0")),
+                    item(
+                        true,
+                        8,
+                        data::AplAddress::Other {
+                            family: 3,
+                            data: vec![0xab, 0xcd],
+                        },
+                    ),
+                    item(false, 32, ipv6("2001:db8::")),
+                    item(true, 0, ipv4("0.0.0.0")),
+                ],
+                "\\# 25 00011503C0A82000030882ABCD0002200420010DB800010080",
+            ),
+        ];
+        for (items, printed) in cases {
+            // format a record of the case and compare with dig
+            let apl = data::Apl { items };
+            assert_eq!(fmt(&apl), printed);
+        }
     }
 }

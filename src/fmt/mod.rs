@@ -138,6 +138,7 @@ impl<'a> Format<'a> {
             Type::HIP => Self::short_rrset::<data::Hip>(msg),
             Type::URI => Self::short_rrset::<data::Uri>(msg),
             Type::NSAP => Self::short_rrset::<data::Nsap>(msg),
+            Type::APL => Self::short_rrset::<data::Apl>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

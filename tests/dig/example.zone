@@ -124,3 +124,4 @@ resinfo.example. 3600 IN RESINFO qnamemin exterr=15,16,17 "infourl=https://resol
 resinfo2.example. 3600 IN RESINFO "a b" "\"q\"" "\027"
 loc-v1.example. 3600 IN LOC \# 16 011216138a8c5c407b8b2a2400989680
 nsap-long.example. 3600 IN NSAP 0xabababababababababababababababababababababababababababababab
+apl-other.example. 3600 IN APL \# 25 00011503c0a82000030882abcd0002200420010db800010080
