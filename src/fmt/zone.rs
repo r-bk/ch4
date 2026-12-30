@@ -6,10 +6,10 @@ use crate::{
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
     message::{Header, RCode, RecordsSection, reader::MessageReader},
-    records::{Opt, Type, data::*},
+    records::{Class, Opt, Type, data::*},
 };
 use std::{
-    fmt::Write,
+    fmt::{self, Display, Write},
     net::SocketAddr,
     time::{Duration, SystemTime},
 };
@@ -26,6 +26,17 @@ struct Sizes {
     rclass: usize,
     rtype: usize,
     rdlen: usize,
+}
+
+struct ClassName(Class);
+
+impl Display for ClassName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0.value() {
+            0 => f.pad("RESERVED0"),
+            _ => self.0.fmt(f),
+        }
+    }
 }
 
 #[allow(dead_code)]
@@ -76,7 +87,7 @@ impl<'a, 'b> Output<'a, 'b> {
         if mr.has_questions() {
             let q = mr.the_question()?;
             sizes.name = sizes.name.max(q.qname.text_len());
-            sizes.rclass = sizes.rclass.max(fmt_size!(q.qclass, buf));
+            sizes.rclass = sizes.rclass.max(fmt_size!(ClassName(q.qclass), buf));
             sizes.rtype = sizes.rtype.max(fmt_size!(q.qtype, buf));
         }
 
@@ -87,7 +98,7 @@ impl<'a, 'b> Output<'a, 'b> {
                 opt = Some(mr.opt_record(header.marker())?);
             } else {
                 sizes.name = sizes.name.max(header.name().text_len());
-                sizes.rclass = sizes.rclass.max(fmt_size!(header.rclass(), buf));
+                sizes.rclass = sizes.rclass.max(fmt_size!(ClassName(header.rclass()), buf));
                 sizes.rtype = sizes.rtype.max(fmt_size!(header.rtype(), buf));
                 sizes.ttl = sizes.ttl.max(fmt_size!(header.ttl(), buf));
                 sizes.rdlen = sizes.rdlen.max(fmt_size!(header.rdlen(), buf));
@@ -170,7 +181,7 @@ impl<'a, 'b> Output<'a, 'b> {
                 ";{:dn_width$}{:ttl_width$}{:qc_width$}{:qt_width$}",
                 q.qname,
                 " ",
-                q.qclass,
+                ClassName(q.qclass),
                 q.qtype,
                 dn_width = self.sizes.name - 1,
                 ttl_width = self.sizes.ttl,
@@ -206,7 +217,7 @@ impl<'a, 'b> Output<'a, 'b> {
                 "{:dn_width$}{:<ttl_width$}{:qc_width$}{:qt_width$}",
                 rec_header.name(),
                 rec_header.ttl(),
-                rec_header.rclass(),
+                ClassName(rec_header.rclass()),
                 rec_header.rtype(),
                 dn_width = self.sizes.name,
                 ttl_width = self.sizes.ttl,
@@ -732,5 +743,41 @@ mod tests {
             records.ends_with("LOC    \\# 16 011216138A8C5C407B8B2A2400989680\n"),
             "{records}"
         );
+    }
+
+    // Exercises the names of the classes, which ch4 prints as dig does:
+    // RESERVED0 for class 0, which rsdns prints as CLASS0, and the names of
+    // rsdns for the others. Simulates responses whose question and record are
+    // of class 0, of the classes 2 and 254, which dig and rsdns print as
+    // CLASS2 and NONE, and of class CH.
+    #[test]
+    fn classes_print_as_dig_names_them() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        let qclass = 12 + PLAIN.len() + 2;
+        let rclass = qclass + 2 + PLAIN.len() + 2;
+        for (class, name) in [(0, "RESERVED0"), (2, "CLASS2"), (254, "NONE"), (3, "CH")] {
+            // a response to example. A whose question and record are of class
+            // class
+            let mut msg = response(PLAIN, PLAIN);
+            msg[qclass..qclass + 2].copy_from_slice(&u16::to_be_bytes(class));
+            msg[rclass..rclass + 2].copy_from_slice(&u16::to_be_bytes(class));
+
+            // the question and the record name the class as dig does
+            let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+            let mut mr = MessageReader::new(&msg).expect("failed to read the message");
+            let header = mr.header().expect("failed to read the header");
+            let question = output
+                .format_question(&mut mr)
+                .expect("failed to format the question");
+            let records = output
+                .format_records(&mut mr, &header)
+                .expect("failed to format the records");
+            // the class is the second column of the question, after the name,
+            // and the third of the record, after the name and the TTL
+            for (printed, column) in [(question, 1), (records, 2)] {
+                let line = printed.lines().last().expect("no line printed");
+                assert_eq!(line.split_whitespace().nth(column), Some(name), "{line}");
+            }
+        }
     }
 }
