@@ -7,6 +7,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- upgrade to `rsdns v0.33.0`
+- print each character-string of a `TXT`, `SPF`, `NINFO` or `AVC` record in
+  quotes of its own, as *dig* does, e.g. `"v=spf1 " "-all"`. Until now ch4
+  joined them into one string, e.g. `"v=spf1 -all"`.
+- fail on a response with a `TXT`, `SPF`, `NINFO` or `AVC` record without a
+  character-string, a `DS`, `CDS`, `DLV` or `TA` record whose digest has another
+  length than its digest type fixes, such as a SHA-256 digest of other than 32
+  octets, or an `SSHFP` record without a fingerprint or whose fingerprint has
+  another length than its fingerprint type fixes. Until now ch4 printed these
+  records, as `+gen` still does.
+
 ## [0.25.0] - 2026-12-30
 
 ### Added
@@ -753,3 +768,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.23.1]: https://github.com/r-bk/ch4/compare/v0.23.0...v0.23.1
 [0.24.0]: https://github.com/r-bk/ch4/compare/v0.23.1...v0.24.0
 [0.25.0]: https://github.com/r-bk/ch4/compare/v0.24.0...v0.25.0
+[Unreleased]: https://github.com/r-bk/ch4/compare/v0.25.0...HEAD
