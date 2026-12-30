@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- upgrade to `rsdns v0.31.0`
+- upgrade to `rsdns v0.32.0`
 - read `rp`, `loc`, `cert`, `dname`, `ipseckey`, `dhcid`, `smimea`,
   `openpgpkey`, `uri`, `afsdb`, `nsap`, `key`, `px`, `gpos`, `kx`, `apl`,
   `csync`, `zonemd`, `hip`, `dsync`, `nid`, `l32`, `l64`, `lp`, `eui48`, `eui64`
@@ -42,6 +42,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   form, now in uppercase hex with a space after every 56 digits.
 - print the `NXNAME` type in the bitmap of an `NSEC` or `NSEC3` record by name,
   although dig 9.20 prints `TYPE128`.
+- read `x25`, `isdn`, `rt`, `nsap-ptr`, `sig`, `nxt`, `a6`, `amtrelay`, `hhit`,
+  `brid`, `dlv`, `eid`, `nimloc`, `atma`, `sink`, `ninfo`, `rkey`, `talink`,
+  `avc`, `doa`, `wallet`, `ta`, `uinfo`, `uid`, `gid` and `unspec` as query
+  types, as dig does. Until now they were read as query names. A query name of
+  one of them needs a trailing dot, e.g. `ch4 ta.`.
+- print the `X25`, `ISDN`, `RT`, `NSAP-PTR`, `SIG`, `NXT`, `A6`, `AMTRELAY`,
+  `HHIT`, `BRID`, `DLV`, `EID`, `NIMLOC`, `ATMA`, `SINK`, `NINFO`, `RKEY`,
+  `TALINK`, `AVC`, `DOA`, `WALLET`, `TA`, `UINFO`, `UID`, `GID` and `UNSPEC`
+  types by name, such as `SIG` instead of `TYPE24`. Files written by `--save`
+  name these types too, and older versions of ch4 read no query type from them.
+- print class 2 as `CLASS2` instead of `CS`, and class 254 as `NONE` instead of
+  `CLASS254`, as dig does.
 
 ## [0.24.0] - 2026-12-28
 
