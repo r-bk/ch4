@@ -174,6 +174,8 @@ impl<'a> Format<'a> {
             }
             Type::NSAP_PTR => Self::short_rrset::<data::NsapPtr>(msg),
             Type::TALINK => Self::short_rrset::<data::Talink>(msg),
+            Type::SIG => Self::short_rrset::<data::Sig>(msg),
+            Type::NXT => Self::short_rrset::<data::Nxt>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
