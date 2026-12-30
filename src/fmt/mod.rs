@@ -184,6 +184,10 @@ impl<'a> Format<'a> {
             Type::EID => Self::short_rrset::<data::Eid>(msg),
             Type::NIMLOC => Self::short_rrset::<data::Nimloc>(msg),
             Type::ATMA => Self::short_rrset::<data::Atma>(msg),
+            Type::HHIT => Self::short_rrset::<data::Hhit>(msg),
+            Type::BRID => Self::short_rrset::<data::Brid>(msg),
+            Type::SINK => Self::short_rrset::<data::Sink>(msg),
+            Type::DOA => Self::short_rrset::<data::Doa>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
