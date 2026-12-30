@@ -959,6 +959,27 @@ impl<W: Write> RDataFormatter<W, data::Nxt> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Dlv> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Dlv) -> Result<()> {
+        write!(w, "{} {} {} ", d.key_tag, d.algorithm, d.digest_type)?;
+        write_hex(w, &d.digest)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Ta> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Ta) -> Result<()> {
+        write!(w, "{} {} {} ", d.key_tag, d.algorithm, d.digest_type)?;
+        write_hex(w, &d.digest)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Rkey> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Rkey) -> Result<()> {
+        write!(w, "{} {} {} ", d.flags, d.protocol, d.algorithm)?;
+        write_base64(w, &d.public_key)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2787,6 +2808,66 @@ mod tests {
                 types,
             };
             assert_eq!(fmt(&nxt), printed);
+        }
+    }
+
+    // Exercises DLV and TA, which dig prints as DS: the key tag, the
+    // algorithm and the digest type as numbers, and the digest in uppercase
+    // hex with a space after every 56 digits. Simulates records with a
+    // SHA-256 digest.
+    #[test]
+    fn dlv_and_ta_print_like_ds() {
+        let digest: Vec<u8> = (1..=32).collect();
+        let printed = "12345 13 2 0102030405060708090A0B0C0D0E0F101112131415161718191A1B1C \
+                       1D1E1F20";
+
+        // a DLV record of the digest
+        let dlv = data::Dlv {
+            key_tag: 12345,
+            algorithm: 13.into(),
+            digest_type: 2.into(),
+            digest: digest.clone(),
+        };
+        assert_eq!(fmt(&dlv), printed);
+
+        // a TA record of the digest
+        let ta = data::Ta {
+            key_tag: 12345,
+            algorithm: 13.into(),
+            digest_type: 2.into(),
+            digest,
+        };
+        assert_eq!(fmt(&ta), printed);
+    }
+
+    // Exercises RKEY, which dig prints as DNSKEY: the flags, the protocol
+    // and the algorithm as numbers, and the key in base64 with a space after
+    // every 56 characters. Simulates records of flags 0 and protocol 1, with
+    // a long and with a short key.
+    #[test]
+    fn rkey_prints_like_dnskey() {
+        let cases = [
+            (
+                Base64Engine
+                    .decode(
+                        "AwEAAcFcGsaxxdgiuuGmCkVImy4h99CqT7jwY3pexPGcnUFtR2Fh36Bp\
+                         oncwtkZ4cAgtvd4Qs8PkxUdp6p/DlUmObdk=",
+                    )
+                    .expect("failed to decode the key"),
+                "0 1 8 AwEAAcFcGsaxxdgiuuGmCkVImy4h99CqT7jwY3pexPGcnUFtR2Fh36Bp \
+                 oncwtkZ4cAgtvd4Qs8PkxUdp6p/DlUmObdk=",
+            ),
+            (vec![1, 2, 3], "0 1 8 AQID"),
+        ];
+        for (public_key, printed) in cases {
+            // format a record of the case and compare with dig
+            let rkey = data::Rkey {
+                flags: 0,
+                protocol: 1,
+                algorithm: 8.into(),
+                public_key,
+            };
+            assert_eq!(fmt(&rkey), printed);
         }
     }
 }

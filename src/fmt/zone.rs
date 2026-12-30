@@ -530,6 +530,18 @@ impl<'a, 'b> Output<'a, 'b> {
                     let nxt = mr.record_data::<Nxt>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &nxt)?;
                 }
+                Type::DLV => {
+                    let dlv = mr.record_data::<Dlv>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &dlv)?;
+                }
+                Type::TA => {
+                    let ta = mr.record_data::<Ta>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &ta)?;
+                }
+                Type::RKEY => {
+                    let rkey = mr.record_data::<Rkey>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &rkey)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

@@ -176,6 +176,9 @@ impl<'a> Format<'a> {
             Type::TALINK => Self::short_rrset::<data::Talink>(msg),
             Type::SIG => Self::short_rrset::<data::Sig>(msg),
             Type::NXT => Self::short_rrset::<data::Nxt>(msg),
+            Type::DLV => Self::short_rrset::<data::Dlv>(msg),
+            Type::TA => Self::short_rrset::<data::Ta>(msg),
+            Type::RKEY => Self::short_rrset::<data::Rkey>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
