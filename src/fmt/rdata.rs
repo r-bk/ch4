@@ -1053,6 +1053,45 @@ impl<W: Write> RDataFormatter<W, data::Atma> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Hhit> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Hhit) -> Result<()> {
+        write_base64(w, &d.data)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Brid> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Brid) -> Result<()> {
+        write_base64(w, &d.data)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Sink> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Sink) -> Result<()> {
+        let Some((octet, data)) = d.data.split_first() else {
+            return Err(rsdns::Error::from(rsdns::errors::kind::BAD_RECORD_DATA).into());
+        };
+        write!(w, "{} {} {octet}", d.coding, d.subcoding)?;
+        if !data.is_empty() {
+            w.write_char(' ')?;
+            write_base64(w, data)?;
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Doa> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Doa) -> Result<()> {
+        write!(w, "{} {} {} ", d.enterprise, d.doa_type, d.location)?;
+        write_text(w, &d.media_type)?;
+        if d.data.is_empty() {
+            w.write_str(" -")?;
+        } else {
+            write!(w, " {}", Base64Engine.encode(&d.data))?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3106,6 +3145,121 @@ mod tests {
             // format a record of the case and compare with dig
             let atma = data::Atma { address };
             assert_eq!(fmt(&atma), printed);
+        }
+    }
+
+    // Exercises HHIT and BRID, printed as dig does: the data in base64 with
+    // a space after every 56 characters. Simulates records of 16 octets, and
+    // a record longer than 42 octets.
+    #[test]
+    fn hhit_and_brid_print_like_dig() {
+        let cases = [
+            ((1..=16).collect::<Vec<u8>>(), "AQIDBAUGBwgJCgsMDQ4PEA=="),
+            (
+                (1..=64).collect(),
+                "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkq \
+                 KywtLi8wMTIzNDU2Nzg5Ojs8PT4/QA==",
+            ),
+        ];
+        for (data, printed) in cases {
+            // format an HHIT and a BRID record of the case and compare with
+            // dig
+            let hhit = data::Hhit { data: data.clone() };
+            assert_eq!(fmt(&hhit), printed);
+            let brid = data::Brid { data };
+            assert_eq!(fmt(&brid), printed);
+        }
+    }
+
+    // Exercises SINK, which dig reads as three octets and the data after
+    // them, while rsdns reads two, the coding and the subcoding. ch4 prints
+    // the coding, the subcoding and the first octet of the data as the three
+    // numbers of dig, and the rest in base64 with a space after every 56
+    // characters, when there is any. dig refuses a record of fewer than
+    // three octets, and ch4 fails on it. Simulates records with and without
+    // data after the three octets, and records too short for dig.
+    #[test]
+    fn sink_prints_like_dig() {
+        let cases = [
+            (1, 2, vec![3, 1, 2, 3, 4], "1 2 3 AQIDBA=="),
+            (4, 5, vec![6], "4 5 6"),
+            (
+                65,
+                2,
+                [vec![0], (1..=64).collect()].concat(),
+                "65 2 0 AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkq \
+                 KywtLi8wMTIzNDU2Nzg5Ojs8PT4/QA==",
+            ),
+        ];
+        for (coding, subcoding, data, printed) in cases {
+            // format a record of the case and compare with dig
+            let sink = data::Sink {
+                coding,
+                subcoding,
+                data,
+            };
+            assert_eq!(fmt(&sink), printed);
+        }
+
+        // a record of two octets, the coding and the subcoding alone, fails
+        // as malformed, as dig refuses it
+        let sink = data::Sink {
+            coding: 1,
+            subcoding: 2,
+            data: vec![],
+        };
+        let err = RDataFmt::fmt(&mut String::new(), &sink)
+            .err()
+            .map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("record data is malformed"));
+    }
+
+    // Exercises DOA, printed as dig does: the enterprise, the type and the
+    // location as numbers, the media type in quotes with the escapes of TXT
+    // text, and the data in base64 without spaces, or - when there is none.
+    // Simulates a GIF image, a record without a media type and data, data
+    // longer than 42 octets, and a media type that a server controls.
+    #[test]
+    fn doa_prints_like_dig() {
+        let gif = Base64Engine
+            .decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+            .expect("failed to decode the data");
+        let cases = [
+            (
+                0,
+                1,
+                2,
+                b"image/gif".as_slice(),
+                gif,
+                r#"0 1 2 "image/gif" R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"#,
+            ),
+            (
+                1234567,
+                1234567,
+                1,
+                b"".as_slice(),
+                vec![],
+                r#"1234567 1234567 1 "" -"#,
+            ),
+            (
+                0,
+                1,
+                2,
+                b"x/\"y\x1b".as_slice(),
+                (1..=60).collect(),
+                r#"0 1 2 "x/\"y\027" AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8"#,
+            ),
+        ];
+        for (enterprise, doa_type, location, media_type, data, printed) in cases {
+            // format a record of the case and compare with dig
+            let doa = data::Doa {
+                enterprise,
+                doa_type,
+                location,
+                media_type: media_type.to_vec(),
+                data,
+            };
+            assert_eq!(fmt(&doa), printed);
         }
     }
 }

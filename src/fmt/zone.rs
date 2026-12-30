@@ -570,6 +570,22 @@ impl<'a, 'b> Output<'a, 'b> {
                         RDataFmt::fmt(&mut output, &atma)?;
                     }
                 }
+                Type::HHIT => {
+                    let hhit = mr.record_data::<Hhit>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &hhit)?;
+                }
+                Type::BRID => {
+                    let brid = mr.record_data::<Brid>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &brid)?;
+                }
+                Type::SINK => {
+                    let sink = mr.record_data::<Sink>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &sink)?;
+                }
+                Type::DOA => {
+                    let doa = mr.record_data::<Doa>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &doa)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
