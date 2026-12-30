@@ -406,6 +406,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let csync = mr.record_data::<Csync>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &csync)?;
                 }
+                Type::ZONEMD => {
+                    let zonemd = mr.record_data::<Zonemd>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &zonemd)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
