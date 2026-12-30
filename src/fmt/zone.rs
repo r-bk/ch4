@@ -414,6 +414,22 @@ impl<'a, 'b> Output<'a, 'b> {
                     let dsync = mr.record_data::<Dsync>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &dsync)?;
                 }
+                Type::NID => {
+                    let nid = mr.record_data::<Nid>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nid)?;
+                }
+                Type::L32 => {
+                    let l32 = mr.record_data::<L32>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &l32)?;
+                }
+                Type::L64 => {
+                    let l64 = mr.record_data::<L64>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &l64)?;
+                }
+                Type::LP => {
+                    let lp = mr.record_data::<Lp>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &lp)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
