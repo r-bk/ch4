@@ -672,6 +672,13 @@ impl<W: Write> RDataFormatter<W, data::Hip> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Uri> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Uri) -> Result<()> {
+        write!(w, "{} {} ", d.priority, d.weight)?;
+        write_text(w, &d.target)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1917,6 +1924,38 @@ mod tests {
                 rendezvous_servers,
             };
             assert_eq!(fmt(&hip), printed);
+        }
+    }
+
+    // Exercises URI, printed as dig does: the priority and the weight, and
+    // the target in quotes, with the escapes of TXT text. Simulates the
+    // example of RFC 7553 and a target that a server controls.
+    #[test]
+    fn uri_prints_like_dig() {
+        let cases: [(u16, u16, &[u8], &str); 2] = [
+            // the example of RFC 7553 section 5.1
+            (
+                10,
+                1,
+                b"ftp://ftp1.example.com/public",
+                r#"10 1 "ftp://ftp1.example.com/public""#,
+            ),
+            // a double quote, a backslash and ESC
+            (
+                65535,
+                65535,
+                b"https://example.com/a\"b\\c\x1b",
+                r#"65535 65535 "https://example.com/a\"b\\c\027""#,
+            ),
+        ];
+        for (priority, weight, target, printed) in cases {
+            // format a record of the case and compare with dig
+            let uri = data::Uri {
+                priority,
+                weight,
+                target: target.to_vec(),
+            };
+            assert_eq!(fmt(&uri), printed);
         }
     }
 }
