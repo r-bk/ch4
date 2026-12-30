@@ -128,6 +128,7 @@ impl<'a> Format<'a> {
             Type::DNAME => Self::short_rrset::<data::Dname>(msg),
             Type::LOC => Self::short_rrset::<data::Loc>(msg),
             Type::GPOS => Self::short_rrset::<data::Gpos>(msg),
+            Type::RESINFO => Self::short_rrset::<data::Resinfo>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

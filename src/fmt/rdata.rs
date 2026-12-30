@@ -543,6 +543,23 @@ impl<W: Write> RDataFormatter<W, data::Gpos> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Resinfo> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Resinfo) -> Result<()> {
+        for (i, pair) in d.pairs.iter().enumerate() {
+            if i > 0 {
+                w.write_char(' ')?;
+            }
+            let mut text = pair.key.clone();
+            if let Some(value) = &pair.value {
+                text.push(b'=');
+                text.extend_from_slice(value);
+            }
+            write_text(w, &text)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1498,6 +1515,48 @@ mod tests {
                 altitude: altitude.as_bytes().to_vec(),
             };
             assert_eq!(fmt(&gpos), printed);
+        }
+    }
+
+    // Exercises RESINFO, printed as dig does: every key, with its value
+    // after = when it has one, as a string in quotes with the escapes of TXT
+    // text. Simulates the answer of a public resolver, and keys and values
+    // that a server controls.
+    #[test]
+    fn resinfo_prints_like_dig() {
+        let pair = |key: &[u8], value: Option<&[u8]>| data::ResinfoPair {
+            key: key.to_vec(),
+            value: value.map(<[u8]>::to_vec),
+        };
+        let cases = [
+            // the keys of RFC 9606 section 5, a key alone and two with values
+            (
+                vec![
+                    pair(b"qnamemin", None),
+                    pair(b"exterr", Some(b"15,16,17".as_slice())),
+                    pair(
+                        b"infourl",
+                        Some(b"https://resolver.example.com/guide".as_slice()),
+                    ),
+                ],
+                r#""qnamemin" "exterr=15,16,17" "infourl=https://resolver.example.com/guide""#,
+            ),
+            // an empty value, a value with = and one with a double quote and
+            // ESC, and a key with a space, a double quote and ESC
+            (
+                vec![
+                    pair(b"k", Some(b"".as_slice())),
+                    pair(b"k", Some(b"a=b".as_slice())),
+                    pair(b"k", Some(b"a=\"\x1b".as_slice())),
+                    pair(b"a b\"\x1b", None),
+                ],
+                r#""k=" "k=a=b" "k=a=\"\027" "a b\"\027""#,
+            ),
+        ];
+        for (pairs, printed) in cases {
+            // format a record of the case and compare with dig
+            let resinfo = data::Resinfo { pairs };
+            assert_eq!(fmt(&resinfo), printed);
         }
     }
 }
