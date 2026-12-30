@@ -510,6 +510,18 @@ impl<'a, 'b> Output<'a, 'b> {
                     let wallet = mr.record_data::<Wallet>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &wallet)?;
                 }
+                Type::RT => {
+                    let rt = mr.record_data::<Rt>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &rt)?;
+                }
+                Type::NSAP_PTR => {
+                    let nsap_ptr = mr.record_data::<NsapPtr>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nsap_ptr)?;
+                }
+                Type::TALINK => {
+                    let talink = mr.record_data::<Talink>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &talink)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
@@ -777,9 +789,11 @@ mod tests {
     // Exercises records of a type whose data dig reads in class IN alone,
     // which dig prints in the generic form in any other class, and A, which
     // ch4 prints in the classes IN and HS alone. Simulates A and AAAA records
-    // of the classes IN, CH and HS, and an A record of class CH that holds a
+    // of the classes IN, CH and HS, an A record of class CH that holds a
     // compressed name and a Chaosnet address in 4 bytes, which ch4 prints in
-    // the generic form while dig prints the name and the address.
+    // the generic form while dig prints the name and the address, and
+    // NSAP-PTR records of the classes IN and CH, which rsdns reads in every
+    // class.
     #[test]
     fn class_in_types_print_generic_in_other_classes() {
         let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
@@ -787,6 +801,7 @@ mod tests {
         let ch_a: &[u8] = b"\xc0\x0c\x04\xd2";
         let aaaa: &[u8] = b"\x20\x01\x0d\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01";
         let generic_aaaa = "\\# 16 20010DB8000000000000000000000001";
+        let nsap_ptr: &[u8] = b"\x04host\x00";
         let cases = [
             (1, 1, a, "192.0.2.1"),
             (1, 4, a, "192.0.2.1"),
@@ -794,6 +809,8 @@ mod tests {
             (28, 1, aaaa, "2001:db8::1"),
             (28, 3, aaaa, generic_aaaa),
             (28, 4, aaaa, generic_aaaa),
+            (23, 1, nsap_ptr, "host."),
+            (23, 3, nsap_ptr, "\\# 6 04686F737400"),
         ];
         for (rtype, rclass, data, printed) in cases {
             // a response to example. A with a record of type rtype and class

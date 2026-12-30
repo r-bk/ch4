@@ -244,6 +244,7 @@ fn write_svcb<W: Write>(
 pub fn is_printed_in(rtype: Type, rclass: Class) -> bool {
     match rtype {
         Type::A => rclass == Class::IN || rclass == Class::HS,
+        Type::NSAP_PTR => rclass == Class::IN,
         _ => rtype.is_read_in(rclass),
     }
 }
@@ -906,6 +907,27 @@ impl<W: Write> RDataFormatter<W, data::Wallet> for RDataFmt {
             }
             write_text(w, s)?;
         }
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Rt> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Rt) -> Result<()> {
+        write!(w, "{} {}", d.preference, d.intermediate_host)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::NsapPtr> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::NsapPtr) -> Result<()> {
+        write!(w, "{}", d.owner)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Talink> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Talink) -> Result<()> {
+        write!(w, "{} {}", d.previous_name, d.next_name)?;
         Ok(())
     }
 }
@@ -2599,6 +2621,55 @@ mod tests {
                 strings: strings.iter().map(|s| s.to_vec()).collect(),
             };
             assert_eq!(fmt(&wallet), printed);
+        }
+    }
+
+    // Exercises RT, printed as dig does: the preference and the name of the
+    // intermediate host. Simulates the example of RFC 1183 section 3.3 and a
+    // record of another preference.
+    #[test]
+    fn rt_prints_like_dig() {
+        for (preference, host, printed) in [
+            (2, "Relay.Prime.COM.", "2 Relay.Prime.COM."),
+            (10, "NET.Prime.COM.", "10 NET.Prime.COM."),
+        ] {
+            // format a record of the case and compare with dig
+            let rt = data::Rt {
+                preference,
+                intermediate_host: name(host),
+            };
+            assert_eq!(fmt(&rt), printed);
+        }
+    }
+
+    // Exercises NSAP-PTR, printed as dig does: the name. Simulates the first
+    // example of RFC 1348 and a name with a dot in a label.
+    #[test]
+    fn nsap_ptr_prints_like_dig() {
+        for (owner, printed) in [
+            ("foo.bar.com.", "foo.bar.com."),
+            ("a\\.b.example.", "a\\.b.example."),
+        ] {
+            // format a record of the case and compare with dig
+            let nsap_ptr = data::NsapPtr { owner: name(owner) };
+            assert_eq!(fmt(&nsap_ptr), printed);
+        }
+    }
+
+    // Exercises TALINK, printed as dig does: the previous and the next name.
+    // Simulates records whose previous or next name is the root.
+    #[test]
+    fn talink_prints_like_dig() {
+        for (previous, next, printed) in [
+            (".", "h2.example.", ". h2.example."),
+            ("h1.example.", ".", "h1.example. ."),
+        ] {
+            // format a record of the case and compare with dig
+            let talink = data::Talink {
+                previous_name: name(previous),
+                next_name: name(next),
+            };
+            assert_eq!(fmt(&talink), printed);
         }
     }
 }
