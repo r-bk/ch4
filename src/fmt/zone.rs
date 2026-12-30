@@ -402,6 +402,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let apl = mr.record_data::<Apl>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &apl)?;
                 }
+                Type::CSYNC => {
+                    let csync = mr.record_data::<Csync>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &csync)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

@@ -736,6 +736,13 @@ impl<W: Write> RDataFormatter<W, data::Apl> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Csync> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Csync) -> Result<()> {
+        write!(w, "{} {}", d.soa_serial, d.flags)?;
+        write_types(w, &d.types)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2094,6 +2101,34 @@ mod tests {
             // format a record of the case and compare with dig
             let apl = data::Apl { items };
             assert_eq!(fmt(&apl), printed);
+        }
+    }
+
+    // Exercises CSYNC, printed as dig does: the SOA serial and the flags as
+    // numbers, and the types of the bitmap by name. Simulates the example of
+    // RFC 7477 section 2.2 and a record with an empty bitmap.
+    #[test]
+    fn csync_prints_like_dig() {
+        let cases = [
+            // the example of RFC 7477 section 2.1.3
+            (66, 3, vec![Type::A, Type::NS, Type::AAAA], "66 3 A NS AAAA"),
+            // an empty bitmap and a type that rsdns does not name
+            (1, 0, vec![], "1 0"),
+            (
+                4294967295,
+                65535,
+                vec![Type::from(1234)],
+                "4294967295 65535 TYPE1234",
+            ),
+        ];
+        for (soa_serial, flags, types, printed) in cases {
+            // format a record of the case and compare with dig
+            let csync = data::Csync {
+                soa_serial,
+                flags: flags.into(),
+                types,
+            };
+            assert_eq!(fmt(&csync), printed);
         }
     }
 }
