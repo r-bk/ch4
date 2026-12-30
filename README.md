@@ -142,6 +142,13 @@ Arguments:
                           is considered as query type. Trailing dot can be
                           used to disambiguate a query name (A.).
           
+          <qclass>      - query class (IN, CH, HS ...). IN is used by default.
+                          An argument matching IN, CH, CHAOS, HS, HESIOD, NONE,
+                          RESERVED0 or CLASS<n> is considered as query class.
+                          ANY is considered as query type.
+                          Trailing dot can be used to disambiguate a query
+                          name (CH.).
+          
           +udp          - sets the Udp protocol strategy. UDP is used by default.
                           Truncated responses are retried using TCP.
           
