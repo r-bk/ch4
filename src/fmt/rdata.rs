@@ -17,6 +17,24 @@ const SPLIT_WIDTH: usize = 56;
 const BASE32HEX: &[u8; 32] = b"0123456789ABCDEFGHIJKLMNOPQRSTUV";
 const LOC_ZERO_ANGLE: u32 = 0x8000_0000;
 const LOC_SEA_LEVEL: u32 = 10_000_000;
+const DNSSEC_ALGORITHMS: &[(u8, &str)] = &[
+    (1, "RSAMD5"),
+    (2, "DH"),
+    (3, "DSA"),
+    (5, "RSASHA1"),
+    (6, "NSEC3DSA"),
+    (7, "NSEC3RSASHA1"),
+    (8, "RSASHA256"),
+    (10, "RSASHA512"),
+    (12, "ECCGOST"),
+    (13, "ECDSAP256SHA256"),
+    (14, "ECDSAP384SHA384"),
+    (15, "ED25519"),
+    (16, "ED448"),
+    (252, "INDIRECT"),
+    (253, "PRIVATEDNS"),
+    (254, "PRIVATEOID"),
+];
 
 macro_rules! obsolete {
     ($RR:ident) => {
@@ -265,6 +283,14 @@ fn write_loc_precision<W: Write>(w: &mut W, precision: u8) -> Result<()> {
         write!(w, "{}m", base * 10u64.pow(exponent - 2))?;
     } else {
         write!(w, "0.{:02}m", base * 10u64.pow(exponent))?;
+    }
+    Ok(())
+}
+
+fn write_mnemonic<W: Write>(w: &mut W, mnemonic: Option<&str>, value: impl Display) -> Result<()> {
+    match mnemonic {
+        Some(mnemonic) => w.write_str(mnemonic)?,
+        None => write!(w, "{value}")?,
     }
     Ok(())
 }
@@ -557,6 +583,20 @@ impl<W: Write> RDataFormatter<W, data::Resinfo> for RDataFmt {
             write_text(w, &text)?;
         }
         Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Cert> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Cert) -> Result<()> {
+        write_mnemonic(w, d.cert_type.name(), d.cert_type)?;
+        write!(w, " {} ", d.key_tag)?;
+        let algorithm = DNSSEC_ALGORITHMS
+            .iter()
+            .find(|(value, _)| *value == d.algorithm.value())
+            .map(|(_, mnemonic)| *mnemonic);
+        write_mnemonic(w, algorithm, d.algorithm)?;
+        w.write_char(' ')?;
+        write_base64(w, &d.certificate)
     }
 }
 
@@ -1558,5 +1598,72 @@ mod tests {
             let resinfo = data::Resinfo { pairs };
             assert_eq!(fmt(&resinfo), printed);
         }
+    }
+
+    // Exercises CERT, printed as dig does: the type and the algorithm by
+    // their mnemonics, or as numbers when they have none, the key tag, and
+    // the certificate in base64 with a space after every 56 characters.
+    // Simulates certificates of every type and algorithm that has a
+    // mnemonic, and of some that have none.
+    #[test]
+    fn cert_prints_like_dig() {
+        let cert = |cert_type: u16, algorithm: u8, certificate: &[u8]| data::Cert {
+            cert_type: cert_type.into(),
+            key_tag: 12345,
+            algorithm: algorithm.into(),
+            certificate: certificate.to_vec(),
+        };
+        let types = [
+            (1, "PKIX"),
+            (2, "SPKI"),
+            (3, "PGP"),
+            (4, "IPKIX"),
+            (5, "ISPKI"),
+            (6, "IPGP"),
+            (7, "ACPKIX"),
+            (8, "IACPKIX"),
+            (253, "URI"),
+            (254, "OID"),
+            (0, "0"),
+            (9, "9"),
+            (255, "255"),
+            (65535, "65535"),
+        ];
+        for (cert_type, mnemonic) in types {
+            // format a record of the type and compare with dig
+            let printed = format!("{mnemonic} 12345 RSASHA256 AQID");
+            assert_eq!(fmt(&cert(cert_type, 8, b"\x01\x02\x03")), printed);
+        }
+        let algorithms = [
+            (0, "0"),
+            (1, "RSAMD5"),
+            (2, "DH"),
+            (3, "DSA"),
+            (4, "4"),
+            (5, "RSASHA1"),
+            (6, "NSEC3DSA"),
+            (7, "NSEC3RSASHA1"),
+            (8, "RSASHA256"),
+            (9, "9"),
+            (10, "RSASHA512"),
+            (12, "ECCGOST"),
+            (13, "ECDSAP256SHA256"),
+            (14, "ECDSAP384SHA384"),
+            (15, "ED25519"),
+            (16, "ED448"),
+            (17, "17"),
+            (252, "INDIRECT"),
+            (253, "PRIVATEDNS"),
+            (254, "PRIVATEOID"),
+            (255, "255"),
+        ];
+        for (algorithm, mnemonic) in algorithms {
+            // format a record of the algorithm and compare with dig
+            let printed = format!("PKIX 12345 {mnemonic} AQID");
+            assert_eq!(fmt(&cert(1, algorithm, b"\x01\x02\x03")), printed);
+        }
+        // format a certificate longer than one split and compare with dig
+        let printed = format!("PGP 12345 ED25519 {} AAAA", "A".repeat(56));
+        assert_eq!(fmt(&cert(3, 15, &[0; 45])), printed);
     }
 }

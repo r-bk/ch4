@@ -362,6 +362,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let resinfo = mr.record_data::<Resinfo>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &resinfo)?;
                 }
+                Type::CERT => {
+                    let cert = mr.record_data::<Cert>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &cert)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
