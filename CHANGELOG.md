@@ -16,9 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CSYNC`, `ZONEMD`, `HIP`, `DSYNC`, `NID`, `L32`, `L64`, `LP`, `EUI48`, `EUI64`
   and `RESINFO` records as *dig* does, also with `+short`.
 - print `X25`, `ISDN`, `NINFO`, `AVC`, `WALLET`, `RT`, `NSAP-PTR`, `TALINK`,
-  `SIG`, `NXT`, `DLV`, `TA`, `RKEY`, `A6`, `AMTRELAY`, `EID`, `NIMLOC` and
-  `ATMA` records as *dig* does, also with `+short`. The strings of a `NINFO` or
-  `AVC` record print as one string, as those of a `TXT` record.
+  `SIG`, `NXT`, `DLV`, `TA`, `RKEY`, `A6`, `AMTRELAY`, `EID`, `NIMLOC`, `ATMA`,
+  `HHIT`, `BRID`, `SINK` and `DOA` records as *dig* does, also with `+short`.
+  The strings of a `NINFO` or `AVC` record print as one string, as those of a
+  `TXT` record.
 - query a class other than `IN`, named on the command line as *dig* names it,
   e.g. `ch4 version.bind TXT CH`. `+rust` names the class in the comment above
   the array. `+short` fails on a query of class `ANY` or `NONE`, while *dig*
