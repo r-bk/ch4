@@ -337,6 +337,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let px = mr.record_data::<Px>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &px)?;
                 }
+                Type::DNAME => {
+                    let dname = mr.record_data::<Dname>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &dname)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

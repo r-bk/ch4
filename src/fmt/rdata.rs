@@ -471,6 +471,13 @@ impl<W: Write> RDataFormatter<W, data::Px> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Dname> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Dname) -> Result<()> {
+        write!(w, "{}", d.target)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1329,5 +1336,16 @@ mod tests {
             mapx400: name("mapx400.example."),
         };
         assert_eq!(fmt(&px), "10 map822.example. mapx400.example.");
+    }
+
+    // Exercises DNAME, printed as dig does: the target name. Simulates the
+    // redirection of a subtree.
+    #[test]
+    fn dname_prints_like_dig() {
+        // format a record and compare with dig
+        let dname = data::Dname {
+            target: name("target.example."),
+        };
+        assert_eq!(fmt(&dname), "target.example.");
     }
 }

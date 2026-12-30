@@ -125,6 +125,7 @@ impl<'a> Format<'a> {
             Type::AFSDB => Self::short_rrset::<data::Afsdb>(msg),
             Type::KX => Self::short_rrset::<data::Kx>(msg),
             Type::PX => Self::short_rrset::<data::Px>(msg),
+            Type::DNAME => Self::short_rrset::<data::Dname>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
