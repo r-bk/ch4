@@ -97,6 +97,9 @@ impl<'a> Format<'a> {
         } else {
             None
         };
+        if qclass.is_some_and(Class::is_meta_class) {
+            return Err(rsdns::Error::from(rsdns::errors::kind::UNSUPPORTED_CLASS).into());
+        }
         match qtype {
             Type::A if qclass == Some(Class::HS) => Self::short_hs_a(msg),
             Type::A => Self::short_rrset::<data::A>(msg),
@@ -364,5 +367,25 @@ mod tests {
             err.map(|e| e.to_string()).as_deref(),
             Some("bad response code: REFUSED")
         );
+    }
+
+    // Exercises +short on a query of a meta class, ANY or NONE, whose class
+    // no record carries, so that +short fails on it rather than look for
+    // records of that class. Simulates the responses to queries for AAAA
+    // records of the classes ANY and NONE.
+    #[test]
+    fn short_fails_on_meta_class() {
+        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        args.qtype = Some(Type::AAAA);
+        let format = Format::new(&args);
+
+        for class in [b"\x00\xff", b"\x00\xfe"] {
+            // the response to a query of the meta class fails
+            let err = format.short(&aaaa_response(class)).err();
+            assert_eq!(
+                err.map(|e| e.to_string()).as_deref(),
+                Some("class is not supported")
+            );
+        }
     }
 }
