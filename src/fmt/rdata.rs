@@ -313,6 +313,18 @@ fn apl_wire(d: &data::Apl) -> Result<Vec<u8>> {
     Ok(wire)
 }
 
+fn write_ilnp64<W: Write>(w: &mut W, preference: u16, v: u64) -> Result<()> {
+    write!(
+        w,
+        "{preference} {:x}:{:x}:{:x}:{:x}",
+        v >> 48,
+        (v >> 32) & 0xffff,
+        (v >> 16) & 0xffff,
+        v & 0xffff
+    )?;
+    Ok(())
+}
+
 pub trait RDataFormatter<W: Write, D: data::RData> {
     fn fmt(w: &mut W, d: &D) -> Result<()>;
 }
@@ -755,6 +767,32 @@ impl<W: Write> RDataFormatter<W, data::Dsync> for RDataFmt {
         write!(w, "{} ", d.rrtype)?;
         write_mnemonic(w, d.scheme.name(), d.scheme)?;
         write!(w, " {} {}", d.port, d.target)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Nid> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nid) -> Result<()> {
+        write_ilnp64(w, d.preference, d.node_id)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::L32> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::L32) -> Result<()> {
+        write!(w, "{} {}", d.preference, d.locator32)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::L64> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::L64) -> Result<()> {
+        write_ilnp64(w, d.preference, d.locator64)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Lp> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Lp) -> Result<()> {
+        write!(w, "{} {}", d.preference, d.fqdn)?;
         Ok(())
     }
 }
@@ -2213,5 +2251,54 @@ mod tests {
             };
             assert_eq!(fmt(&dsync), printed);
         }
+    }
+
+    // Exercises NID and L64, printed as dig does: the preference, and the
+    // node identifier or the locator as four groups of lowercase hex without
+    // leading zeros. Simulates the examples of RFC 6742 sections 2.1.3 and
+    // 2.3.3, and the bounds of a group.
+    #[test]
+    fn nid_and_l64_print_like_dig() {
+        let cases = [
+            // the NID example of RFC 6742 section 2.1.3
+            (10, 0x0014_4fff_ff20_ee64, "10 14:4fff:ff20:ee64"),
+            // the L64 example of RFC 6742 section 2.3.3
+            (10, 0x2001_0db8_1140_1000, "10 2001:db8:1140:1000"),
+            // groups of zero and of ffff
+            (65535, 0x0000_ffff_0000_0001, "65535 0:ffff:0:1"),
+        ];
+        for (preference, v, printed) in cases {
+            // format a NID record and an L64 record of the case and compare
+            // with dig
+            let nid = data::Nid {
+                preference,
+                node_id: v,
+            };
+            assert_eq!(fmt(&nid), printed);
+            let l64 = data::L64 {
+                preference,
+                locator64: v,
+            };
+            assert_eq!(fmt(&l64), printed);
+        }
+    }
+
+    // Exercises L32 and LP, printed as dig does: the preference, and the
+    // locator as an IPv4 address or the name of the locators. Simulates the
+    // examples of RFC 6742 sections 2.2.3 and 2.4.3.
+    #[test]
+    fn l32_and_lp_print_like_dig() {
+        // format an L32 record and compare with dig
+        let l32 = data::L32 {
+            preference: 10,
+            locator32: "10.1.2.0".parse().unwrap(),
+        };
+        assert_eq!(fmt(&l32), "10 10.1.2.0");
+        // format an LP record and compare with dig
+        let lp = data::Lp {
+            preference: 10,
+            fqdn: name("l64-subnet1.example.com."),
+        };
+        assert_eq!(fmt(&lp), "10 l64-subnet1.example.com.");
     }
 }

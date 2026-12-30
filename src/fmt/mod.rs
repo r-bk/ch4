@@ -142,6 +142,10 @@ impl<'a> Format<'a> {
             Type::CSYNC => Self::short_rrset::<data::Csync>(msg),
             Type::ZONEMD => Self::short_rrset::<data::Zonemd>(msg),
             Type::DSYNC => Self::short_rrset::<data::Dsync>(msg),
+            Type::NID => Self::short_rrset::<data::Nid>(msg),
+            Type::L32 => Self::short_rrset::<data::L32>(msg),
+            Type::L64 => Self::short_rrset::<data::L64>(msg),
+            Type::LP => Self::short_rrset::<data::Lp>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
