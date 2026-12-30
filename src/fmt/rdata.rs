@@ -414,7 +414,7 @@ impl<W: Write> RDataFormatter<W, data::Mx> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Txt> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Txt) -> Result<()> {
-        write_text(w, &d.text())
+        write_strings(w, &d.strings)
     }
 }
 
@@ -434,7 +434,7 @@ impl<W: Write> RDataFormatter<W, data::Srv> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Spf> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Spf) -> Result<()> {
-        write_text(w, &d.text())
+        write_strings(w, &d.strings)
     }
 }
 
@@ -905,13 +905,13 @@ impl<W: Write> RDataFormatter<W, data::Isdn> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Ninfo> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Ninfo) -> Result<()> {
-        write_text(w, &d.text())
+        write_strings(w, &d.strings)
     }
 }
 
 impl<W: Write> RDataFormatter<W, data::Avc> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Avc) -> Result<()> {
-        write_text(w, &d.text())
+        write_strings(w, &d.strings)
     }
 }
 
@@ -1163,6 +1163,35 @@ mod tests {
             strings: vec![b"v=spf1 \"x\" -all\x1b".to_vec()],
         };
         assert_eq!(fmt(&spf), r#""v=spf1 \"x\" -all\027""#);
+    }
+
+    // Exercises TXT and SPF records of several character-strings, which dig
+    // prints apart, each in quotes and escaped on its own. Simulates an SPF
+    // policy split into two strings and strings that a server controls.
+    #[test]
+    fn txt_and_spf_print_strings_apart() {
+        let cases: [(&[&[u8]], &str); 3] = [
+            // a policy split into two strings
+            (
+                &[b"v=spf1 ip4:192.0.2.0/24 ", b"-all"],
+                r#""v=spf1 ip4:192.0.2.0/24 " "-all""#,
+            ),
+            // an empty string between two others
+            (&[b"a", b"", b"b"], r#""a" "" "b""#),
+            // a double quote and ESC, escaped in each string
+            (&[b"\"", b"\x1b"], r#""\"" "\027""#),
+        ];
+        for (strings, printed) in cases {
+            // format a TXT and an SPF record of the strings and compare with
+            // dig
+            let strings: Vec<Vec<u8>> = strings.iter().map(|s| s.to_vec()).collect();
+            let txt = data::Txt {
+                strings: strings.clone(),
+            };
+            assert_eq!(fmt(&txt), printed);
+            let spf = data::Spf { strings };
+            assert_eq!(fmt(&spf), printed);
+        }
     }
 
     // Exercises CAA, printed as dig does: the flags, the tag without quotes
@@ -2744,23 +2773,22 @@ mod tests {
     }
 
     // Exercises NINFO, AVC and WALLET, which dig prints as TXT: every string
-    // in quotes with the escapes of TXT text. ch4 joins the strings of
-    // NINFO and AVC, as of TXT, and prints those of WALLET apart. Simulates
-    // text of an application name and class, a currency and its address,
-    // and strings that a server controls.
+    // in quotes with the escapes of TXT text. Simulates text of an
+    // application name and class, a currency and its address, and strings
+    // that a server controls.
     #[test]
     fn ninfo_avc_and_wallet_print_like_txt() {
-        // NINFO text with a double quote
+        // NINFO text with a double quote, and a second string
         let ninfo = data::Ninfo {
-            strings: vec![b"info \"quoted\"".to_vec()],
+            strings: vec![b"info \"quoted\"".to_vec(), b"more".to_vec()],
         };
-        assert_eq!(fmt(&ninfo), r#""info \"quoted\"""#);
+        assert_eq!(fmt(&ninfo), r#""info \"quoted\"" "more""#);
 
-        // AVC text of an application name and class
+        // AVC text of an application name and class, in two strings
         let avc = data::Avc {
-            strings: vec![b"app-name:WOLFGANG|app-class:OAM".to_vec()],
+            strings: vec![b"app-name:WOLFGANG".to_vec(), b"|app-class:OAM".to_vec()],
         };
-        assert_eq!(fmt(&avc), r#""app-name:WOLFGANG|app-class:OAM""#);
+        assert_eq!(fmt(&avc), r#""app-name:WOLFGANG" "|app-class:OAM""#);
 
         let cases: [(&[&[u8]], &str); 3] = [
             // a currency and its address
