@@ -325,6 +325,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let rp = mr.record_data::<Rp>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &rp)?;
                 }
+                Type::AFSDB => {
+                    let afsdb = mr.record_data::<Afsdb>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &afsdb)?;
+                }
+                Type::KX => {
+                    let kx = mr.record_data::<Kx>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &kx)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

@@ -17,7 +17,7 @@ ch4=$1
 # the types that ch4 prints as dig does; ch4 prints the data of every other
 # type in the generic form of RFC 3597, and +short fails on it
 printed=" A NS CNAME SOA PTR HINFO MX TXT AAAA SRV SPF CAA DS SSHFP TLSA NAPTR
- SVCB HTTPS DNSKEY CDNSKEY RRSIG NSEC NSEC3 NSEC3PARAM CDS RP "
+ SVCB HTTPS DNSKEY CDNSKEY RRSIG NSEC NSEC3 NSEC3PARAM CDS RP AFSDB KX "
 
 is_printed() {
     [[ $printed == *[[:space:]]$1[[:space:]]* ]]
