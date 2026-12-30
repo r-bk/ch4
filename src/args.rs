@@ -298,9 +298,7 @@ impl Args {
                         exit(1);
                     }
                 },
-                s if Type::from_str(&s.to_uppercase()).is_ok() => {
-                    qtype = Type::from_str(&s.to_uppercase()).unwrap()
-                }
+                s if let Ok(t) = Type::from_str(&s.to_uppercase()) => qtype = t,
                 s => {
                     if s.starts_with('+') {
                         eprintln!("bad option: {s}");
