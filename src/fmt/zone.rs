@@ -358,6 +358,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let gpos = mr.record_data::<Gpos>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &gpos)?;
                 }
+                Type::RESINFO => {
+                    let resinfo = mr.record_data::<Resinfo>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &resinfo)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
