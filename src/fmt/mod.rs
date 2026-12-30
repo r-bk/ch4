@@ -135,6 +135,7 @@ impl<'a> Format<'a> {
             Type::DHCID => Self::short_rrset::<data::Dhcid>(msg),
             Type::OPENPGPKEY => Self::short_rrset::<data::Openpgpkey>(msg),
             Type::SMIMEA => Self::short_rrset::<data::Smimea>(msg),
+            Type::HIP => Self::short_rrset::<data::Hip>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

@@ -386,6 +386,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let smimea = mr.record_data::<Smimea>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &smimea)?;
                 }
+                Type::HIP => {
+                    let hip = mr.record_data::<Hip>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &hip)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

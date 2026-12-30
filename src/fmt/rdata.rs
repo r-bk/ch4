@@ -658,6 +658,20 @@ impl<W: Write> RDataFormatter<W, data::Smimea> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Hip> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Hip) -> Result<()> {
+        write!(w, "{} ", d.algorithm)?;
+        for b in &d.hit {
+            write!(w, "{b:02X}")?;
+        }
+        write!(w, " {}", Base64Engine.encode(&d.public_key))?;
+        for server in &d.rendezvous_servers {
+            write!(w, " {server}")?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1868,5 +1882,41 @@ mod tests {
             fmt(&smimea),
             "3 1 1 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C1D1E1F"
         );
+    }
+
+    // Exercises HIP, printed as dig does: the algorithm as a number, the HIT
+    // in uppercase hex and the key in base64, neither split, and the
+    // rendezvous servers. Simulates records with and without rendezvous
+    // servers, whose HIT and key are longer than one split.
+    #[test]
+    fn hip_prints_like_dig() {
+        let cases = [
+            // two rendezvous servers
+            (
+                vec![name("rvs1.example."), name("rvs2.example.")],
+                format!(
+                    "2 000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F {} rvs1.example. rvs2.example.",
+                    "A".repeat(60)
+                ),
+            ),
+            // no rendezvous servers
+            (
+                vec![],
+                format!(
+                    "2 000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F {}",
+                    "A".repeat(60)
+                ),
+            ),
+        ];
+        for (rendezvous_servers, printed) in cases {
+            // format a record of the case and compare with dig
+            let hip = data::Hip {
+                hit: (0..32).collect(),
+                algorithm: 2.into(),
+                public_key: vec![0; 45],
+                rendezvous_servers,
+            };
+            assert_eq!(fmt(&hip), printed);
+        }
     }
 }
