@@ -14,9 +14,12 @@ use crate::{
     fmt::save::EncodedMessage,
 };
 use rdata::{RDataFmt, RDataFormatter};
-use rsdns::records::{
-    RecordSet, Type,
-    data::{self, RData},
+use rsdns::{
+    message::{RecordsSection, reader::MessageReader},
+    records::{
+        Class, RecordSet, Type,
+        data::{self, RData},
+    },
 };
 use std::{
     net::SocketAddr,
@@ -87,7 +90,15 @@ impl<'a> Format<'a> {
 
     fn short(&self, msg: &[u8]) -> Result<()> {
         let qtype = self.args.qtype();
+        let mut mr = MessageReader::new(msg)?;
+        mr.header()?;
+        let qclass = if mr.has_questions() {
+            Some(mr.the_question_ref()?.qclass)
+        } else {
+            None
+        };
         match qtype {
+            Type::A if qclass == Some(Class::HS) => Self::short_hs_a(msg),
             Type::A => Self::short_rrset::<data::A>(msg),
             Type::NS => Self::short_rrset::<data::Ns>(msg),
             Type::MD => Self::short_rrset::<data::Md>(msg),
@@ -164,6 +175,62 @@ impl<'a> Format<'a> {
         Ok(())
     }
 
+    fn short_hs_a(msg: &[u8]) -> Result<()> {
+        let rr_set = Self::hs_a_rrset(msg)?;
+        let mut buf = String::new();
+        rrset::fmt_short(&mut buf, &rr_set)?;
+        print!("{buf}");
+        Ok(())
+    }
+
+    fn hs_a_rrset(msg: &[u8]) -> Result<RecordSet<data::A>> {
+        if let Err(e) = RecordSet::<data::A>::from_msg(msg)
+            && e.kind() != rsdns::errors::kind::UNSUPPORTED_CLASS
+        {
+            return Err(e.into());
+        }
+        let mut mr = MessageReader::new(msg)?;
+        mr.header()?;
+        let mut name = mr.the_question()?.qname;
+        let mut answers = Vec::new();
+        while mr.has_records_in(RecordsSection::Answer) {
+            let header = mr.record_header()?;
+            mr.skip_record_data(header.marker())?;
+            if header.rclass() == Class::HS {
+                answers.push(Some(header));
+            }
+        }
+        loop {
+            let mut rr_set = RecordSet {
+                name: name.clone(),
+                rclass: Class::HS,
+                ttl: u32::MAX,
+                rdata: Vec::new(),
+            };
+            for answer in answers.iter_mut() {
+                if let Some(h) = answer
+                    && h.rtype() == Type::A
+                    && *h.name() == name
+                {
+                    rr_set.ttl = rr_set.ttl.min(h.ttl());
+                    rr_set.rdata.push(mr.record_data_at::<data::A>(h.marker())?);
+                    answer.take();
+                }
+            }
+            if !rr_set.rdata.is_empty() {
+                return Ok(rr_set);
+            }
+            let cname = answers.iter_mut().find(|a| {
+                a.as_ref()
+                    .is_some_and(|h| h.rtype() == Type::CNAME && *h.name() == name)
+            });
+            let Some(header) = cname.and_then(Option::take) else {
+                return Err(rsdns::errors::Error::from(rsdns::errors::kind::NO_ANSWER).into());
+            };
+            name = mr.record_data_at::<data::Cname>(header.marker())?.cname;
+        }
+    }
+
     fn zone(
         &self,
         msg: &[u8],
@@ -207,6 +274,65 @@ mod tests {
         msg.extend_from_slice(b"\x00\x00\x01\x2c\x00\x10");
         msg.extend_from_slice(b"\x20\x01\x0d\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01");
         msg
+    }
+
+    // Builds the response to a query for example. A of class HS, with the
+    // response code rcode and the answer records records.
+    fn hs_a_response(rcode: u8, records: &[&[u8]]) -> Vec<u8> {
+        let mut msg = Vec::new();
+        // header: id 0, response with rd, ra and rcode, one question and the
+        // answers
+        msg.extend_from_slice(b"\x00\x00\x81");
+        msg.push(0x80 | rcode);
+        msg.extend_from_slice(b"\x00\x01\x00");
+        msg.push(records.len() as u8);
+        msg.extend_from_slice(b"\x00\x00\x00\x00");
+        // question: example. A of class HS
+        msg.extend_from_slice(b"\x07example\x00\x00\x01\x00\x04");
+        for record in records {
+            msg.extend_from_slice(record);
+        }
+        msg
+    }
+
+    // Exercises the A records of class HS, which rsdns reads in class IN
+    // alone, while dig reads them in class HS too. Simulates a response whose
+    // question name is an alias of www.example., which holds two A records of
+    // class HS and one of class IN, a response with NXDOMAIN, and a response
+    // without an A record.
+    #[test]
+    fn hs_a_rrset_follows_the_cname() {
+        // example. CNAME www.example. of class HS, its rdata at offset 37
+        let cname: &[u8] = b"\xc0\x0c\x00\x05\x00\x04\x00\x00\x01\x2c\x00\x06\x03www\xc0\x0c";
+        // www.example. A 192.0.2.1 of class HS and TTL 300
+        let a1: &[u8] = b"\xc0\x25\x00\x01\x00\x04\x00\x00\x01\x2c\x00\x04\xc0\x00\x02\x01";
+        // www.example. A 192.0.2.2 of class IN
+        let a2: &[u8] = b"\xc0\x25\x00\x01\x00\x01\x00\x00\x01\x2c\x00\x04\xc0\x00\x02\x02";
+        // www.example. A 192.0.2.3 of class HS and TTL 60
+        let a3: &[u8] = b"\xc0\x25\x00\x01\x00\x04\x00\x00\x00\x3c\x00\x04\xc0\x00\x02\x03";
+
+        // the A records of class HS at the end of the chain make the set
+        let rr_set = Format::hs_a_rrset(&hs_a_response(0, &[cname, a1, a2, a3]))
+            .expect("failed to read the A records");
+        assert_eq!(rr_set.name.to_string(), "www.example.");
+        assert_eq!(rr_set.rclass, Class::HS);
+        assert_eq!(rr_set.ttl, 60);
+        let addresses: Vec<String> = rr_set.rdata.iter().map(|a| a.address.to_string()).collect();
+        assert_eq!(addresses, ["192.0.2.1", "192.0.2.3"]);
+
+        // NXDOMAIN fails as for any other type
+        let err = Format::hs_a_rrset(&hs_a_response(3, &[])).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("bad response code: NXDOMAIN")
+        );
+
+        // an alias without an A record of class HS fails
+        let err = Format::hs_a_rrset(&hs_a_response(0, &[cname, a2])).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("message contains no records that answer the query")
+        );
     }
 
     // Exercises +short on a type whose data dig reads in class IN alone,
