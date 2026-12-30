@@ -162,6 +162,11 @@ impl<'a> Format<'a> {
             Type::LP => Self::short_rrset::<data::Lp>(msg),
             Type::EUI48 => Self::short_rrset::<data::Eui48>(msg),
             Type::EUI64 => Self::short_rrset::<data::Eui64>(msg),
+            Type::X25 => Self::short_rrset::<data::X25>(msg),
+            Type::ISDN => Self::short_rrset::<data::Isdn>(msg),
+            Type::NINFO => Self::short_rrset::<data::Ninfo>(msg),
+            Type::AVC => Self::short_rrset::<data::Avc>(msg),
+            Type::WALLET => Self::short_rrset::<data::Wallet>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

@@ -869,6 +869,47 @@ impl<W: Write> RDataFormatter<W, data::Wks> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::X25> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::X25) -> Result<()> {
+        write_text(w, &d.psdn_address)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Isdn> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Isdn) -> Result<()> {
+        write_text(w, &d.isdn_address)?;
+        if let Some(sa) = &d.sa {
+            w.write_char(' ')?;
+            write_text(w, sa)?;
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Ninfo> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Ninfo) -> Result<()> {
+        write_text(w, &d.text)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Avc> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Avc) -> Result<()> {
+        write_text(w, &d.text)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Wallet> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Wallet) -> Result<()> {
+        for (i, s) in d.strings.iter().enumerate() {
+            if i > 0 {
+                w.write_char(' ')?;
+            }
+            write_text(w, s)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2481,6 +2522,83 @@ mod tests {
                 .err()
                 .map(|e| e.to_string());
             assert_eq!(err.as_deref(), Some("record data is malformed"));
+        }
+    }
+
+    // Exercises X25 and ISDN, printed as dig does: the PSDN address, and the
+    // ISDN address with its subaddress when it has one, in quotes with the
+    // escapes of TXT text. Simulates the examples of RFC 1183 sections 3.1
+    // and 3.2, and strings that a server controls.
+    #[test]
+    fn x25_and_isdn_print_like_dig() {
+        // the example of RFC 1183 section 3.1
+        let x25 = data::X25 {
+            psdn_address: b"311061700956".to_vec(),
+        };
+        assert_eq!(fmt(&x25), r#""311061700956""#);
+
+        let cases = [
+            // the examples of RFC 1183 section 3.2, with and without a
+            // subaddress
+            (
+                b"150862028003217".as_slice(),
+                Some(b"004".as_slice()),
+                r#""150862028003217" "004""#,
+            ),
+            (b"150862028003217".as_slice(), None, r#""150862028003217""#),
+            // a double quote and ESC in either string
+            (
+                b"1\"2".as_slice(),
+                Some(b"\x1b".as_slice()),
+                r#""1\"2" "\027""#,
+            ),
+        ];
+        for (isdn_address, sa, printed) in cases {
+            // format a record of the case and compare with dig
+            let isdn = data::Isdn {
+                isdn_address: isdn_address.to_vec(),
+                sa: sa.map(<[u8]>::to_vec),
+            };
+            assert_eq!(fmt(&isdn), printed);
+        }
+    }
+
+    // Exercises NINFO, AVC and WALLET, which dig prints as TXT: every string
+    // in quotes with the escapes of TXT text. rsdns joins the strings of
+    // NINFO and AVC, as of TXT, and keeps those of WALLET apart. Simulates
+    // text of an application name and class, a currency and its address,
+    // and strings that a server controls.
+    #[test]
+    fn ninfo_avc_and_wallet_print_like_txt() {
+        // NINFO text with a double quote
+        let ninfo = data::Ninfo {
+            text: b"info \"quoted\"".to_vec(),
+        };
+        assert_eq!(fmt(&ninfo), r#""info \"quoted\"""#);
+
+        // AVC text of an application name and class
+        let avc = data::Avc {
+            text: b"app-name:WOLFGANG|app-class:OAM".to_vec(),
+        };
+        assert_eq!(fmt(&avc), r#""app-name:WOLFGANG|app-class:OAM""#);
+
+        let cases: [(&[&[u8]], &str); 3] = [
+            // a currency and its address
+            (
+                &[b"BTC", b"1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"],
+                r#""BTC" "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa""#,
+            ),
+            // one string alone
+            (&[b"BTC"], r#""BTC""#),
+            // an empty string, and one with a backslash and ESC
+            (&[b"", b"a\\\x1b"], r#""" "a\\\027""#),
+        ];
+        for (strings, printed) in cases {
+            // format a record of the case and compare with dig
+            let wallet = data::Wallet {
+                strings: strings.iter().map(|s| s.to_vec()).collect(),
+            };
+            assert_eq!(fmt(&wallet), printed);
         }
     }
 }

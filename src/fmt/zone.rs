@@ -490,6 +490,26 @@ impl<'a, 'b> Output<'a, 'b> {
                     let wks = mr.record_data::<Wks>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &wks)?;
                 }
+                Type::X25 => {
+                    let x25 = mr.record_data::<X25>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &x25)?;
+                }
+                Type::ISDN => {
+                    let isdn = mr.record_data::<Isdn>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &isdn)?;
+                }
+                Type::NINFO => {
+                    let ninfo = mr.record_data::<Ninfo>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &ninfo)?;
+                }
+                Type::AVC => {
+                    let avc = mr.record_data::<Avc>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &avc)?;
+                }
+                Type::WALLET => {
+                    let wallet = mr.record_data::<Wallet>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &wallet)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
