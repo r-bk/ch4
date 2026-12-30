@@ -123,3 +123,4 @@ eui64.example. 3600 IN EUI64 00-00-5e-ef-10-00-00-2a
 resinfo.example. 3600 IN RESINFO qnamemin exterr=15,16,17 "infourl=https://resolver.example.com/guide"
 resinfo2.example. 3600 IN RESINFO "a b" "\"q\"" "\027"
 loc-v1.example. 3600 IN LOC \# 16 011216138a8c5c407b8b2a2400989680
+nsap-long.example. 3600 IN NSAP 0xabababababababababababababababababababababababababababababab
