@@ -109,6 +109,16 @@ fn write_rrsig<W: Write>(w: &mut W, d: &data::Rrsig, now: u32) -> Result<()> {
     write_base64(w, &d.signature)
 }
 
+fn write_sig<W: Write>(w: &mut W, d: &data::Sig, now: u32) -> Result<()> {
+    write_mnemonic(w, d.type_covered.name(), d.type_covered.value())?;
+    write!(w, " {} {} {} ", d.algorithm, d.labels, d.original_ttl)?;
+    write_time(w, d.signature_expiration, now)?;
+    w.write_char(' ')?;
+    write_time(w, d.signature_inception, now)?;
+    write!(w, " {} {} ", d.key_tag, d.signer_name)?;
+    write_base64(w, &d.signature)
+}
+
 fn write_base32hex<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
     let mut acc: u32 = 0;
     let mut bits = 0;
@@ -928,6 +938,23 @@ impl<W: Write> RDataFormatter<W, data::NsapPtr> for RDataFmt {
 impl<W: Write> RDataFormatter<W, data::Talink> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Talink) -> Result<()> {
         write!(w, "{} {}", d.previous_name, d.next_name)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Sig> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Sig) -> Result<()> {
+        write_sig(w, d, now())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Nxt> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nxt) -> Result<()> {
+        write!(w, "{}", d.next_domain_name)?;
+        for &t in &d.types {
+            w.write_char(' ')?;
+            write_mnemonic(w, t.name(), t.value())?;
+        }
         Ok(())
     }
 }
@@ -2670,6 +2697,96 @@ mod tests {
                 next_name: name(next),
             };
             assert_eq!(fmt(&talink), printed);
+        }
+    }
+
+    // Exercises SIG, printed as dig does: as RRSIG, but with the covered type
+    // as a number, without the TYPE prefix, when dig has no mnemonic for it
+    // or when it is 0, as in a SIG(0) record. Simulates a signature of A
+    // records, one of a type without a mnemonic, and a SIG(0) record, with a
+    // fixed clock.
+    #[test]
+    fn sig_prints_like_dig() {
+        let now = 1_798_399_484;
+        let signature: Vec<u8> = (1..=64).collect();
+        let cases = [
+            // a signature of the A records of example., which dig prints with
+            // a space after 56 characters of base64
+            (
+                Type::A,
+                15,
+                2,
+                3600,
+                signature,
+                "A 15 2 3600 20270101000000 20261201000000 12345 example. \
+                 AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkq \
+                 KywtLi8wMTIzNDU2Nzg5Ojs8PT4/QA==",
+            ),
+            // a type without a mnemonic
+            (
+                Type::from(65000),
+                15,
+                2,
+                3600,
+                vec![1, 2, 3],
+                "65000 15 2 3600 20270101000000 20261201000000 12345 example. AQID",
+            ),
+            // type 0, of a SIG(0) record, which signs no records
+            (
+                Type::from(0),
+                15,
+                0,
+                0,
+                vec![1, 2, 3],
+                "0 15 0 0 20270101000000 20261201000000 12345 example. AQID",
+            ),
+        ];
+        for (type_covered, algorithm, labels, original_ttl, signature, printed) in cases {
+            // format a record of the case with a fixed clock and compare
+            // with dig
+            let sig = data::Sig {
+                type_covered,
+                algorithm: algorithm.into(),
+                labels,
+                original_ttl,
+                signature_expiration: 1_798_761_600,
+                signature_inception: 1_796_083_200,
+                key_tag: 12345,
+                signer_name: name("example."),
+                signature,
+            };
+            let mut s = String::new();
+            write_sig(&mut s, &sig, now).expect("failed to format the record");
+            assert_eq!(s, printed);
+        }
+    }
+
+    // Exercises NXT, printed as dig does: the next domain name and the types,
+    // each by its mnemonic, or as a number, without the TYPE prefix, when dig
+    // has no mnemonic for it. Simulates the example of RFC 2535 section 5.4,
+    // a bitmap with a type without a mnemonic, and one with NXT alone.
+    #[test]
+    fn nxt_prints_like_dig() {
+        let cases = [
+            (
+                "medium.foo.nil.",
+                vec![Type::A, Type::MX, Type::SIG, Type::NXT],
+                "medium.foo.nil. A MX SIG NXT",
+            ),
+            (
+                "example.",
+                vec![Type::NS, Type::SOA, Type::NXT, Type::from(127)],
+                "example. NS SOA NXT 127",
+            ),
+            ("big.foo.nil.", vec![Type::NXT], "big.foo.nil. NXT"),
+        ];
+        for (next, types, printed) in cases {
+            // format a record of the case and compare with dig
+            let nxt = data::Nxt {
+                next_domain_name: name(next),
+                types,
+            };
+            assert_eq!(fmt(&nxt), printed);
         }
     }
 }

@@ -522,6 +522,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let talink = mr.record_data::<Talink>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &talink)?;
                 }
+                Type::SIG => {
+                    let sig = mr.record_data::<Sig>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &sig)?;
+                }
+                Type::NXT => {
+                    let nxt = mr.record_data::<Nxt>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nxt)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
