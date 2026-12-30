@@ -18,7 +18,7 @@ ch4=$1
 # type in the generic form of RFC 3597, and +short fails on it
 printed=" A NS CNAME SOA PTR HINFO MX TXT AAAA SRV SPF CAA DS SSHFP TLSA NAPTR
  SVCB HTTPS DNSKEY CDNSKEY RRSIG NSEC NSEC3 NSEC3PARAM CDS RP AFSDB KX PX
- DNAME LOC GPOS RESINFO CERT KEY "
+ DNAME LOC GPOS RESINFO CERT KEY IPSECKEY "
 
 is_printed() {
     [[ $printed == *[[:space:]]$1[[:space:]]* ]]

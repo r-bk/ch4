@@ -611,6 +611,30 @@ impl<W: Write> RDataFormatter<W, data::Key> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Ipseckey> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Ipseckey) -> Result<()> {
+        write!(
+            w,
+            "{} {} {} ",
+            d.precedence,
+            d.gateway.gateway_type(),
+            d.algorithm
+        )?;
+        match &d.gateway {
+            data::IpseckeyGateway::None => w.write_char('.')?,
+            data::IpseckeyGateway::Ipv4(address) => write!(w, "{address}")?,
+            data::IpseckeyGateway::Ipv6(address) => write!(w, "{address}")?,
+            data::IpseckeyGateway::Name(name) => write!(w, "{name}")?,
+            _ => return kind::FORMAT.into(),
+        }
+        if !d.public_key.is_empty() {
+            w.write_char(' ')?;
+            write_base64(w, &d.public_key)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1708,6 +1732,57 @@ mod tests {
                 public_key: public_key.to_vec(),
             };
             assert_eq!(fmt(&key), printed);
+        }
+    }
+
+    // Exercises IPSECKEY, printed as dig does: the precedence, the gateway
+    // type and the algorithm as numbers, the gateway, and the key in base64
+    // with a space after every 56 characters. Simulates every type of
+    // gateway, and a record without a key, which RFC 4025 allows and dig
+    // 9.20 refuses.
+    #[test]
+    fn ipseckey_prints_like_dig() {
+        let cases = [
+            // no gateway, a key longer than one split
+            (
+                data::IpseckeyGateway::None,
+                vec![0; 45],
+                "10 0 2 . AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AAAA",
+            ),
+            // an IPv4 gateway, the one of the examples of RFC 4025 section 3.2
+            (
+                data::IpseckeyGateway::Ipv4("192.0.2.38".parse().unwrap()),
+                vec![1, 2, 3],
+                "10 1 2 192.0.2.38 AQID",
+            ),
+            // an IPv6 gateway
+            (
+                data::IpseckeyGateway::Ipv6("2001:db8::1".parse().unwrap()),
+                vec![1, 2, 3],
+                "10 2 2 2001:db8::1 AQID",
+            ),
+            // a gateway name
+            (
+                data::IpseckeyGateway::Name(name("gw.example.")),
+                vec![1, 2, 3],
+                "10 3 2 gw.example. AQID",
+            ),
+            // no key, printed without one
+            (
+                data::IpseckeyGateway::Ipv4("192.0.2.3".parse().unwrap()),
+                vec![],
+                "10 1 2 192.0.2.3",
+            ),
+        ];
+        for (gateway, public_key, printed) in cases {
+            // format a record of the case and compare
+            let ipseckey = data::Ipseckey {
+                precedence: 10,
+                gateway,
+                algorithm: 2.into(),
+                public_key,
+            };
+            assert_eq!(fmt(&ipseckey), printed);
         }
     }
 }

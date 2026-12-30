@@ -370,6 +370,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let key = mr.record_data::<Key>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &key)?;
                 }
+                Type::IPSECKEY => {
+                    let ipseckey = mr.record_data::<Ipseckey>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &ipseckey)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
