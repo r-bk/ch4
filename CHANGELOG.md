@@ -28,8 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as with *dig*. ch4 resolves the name with the resolver of the OS and queries
   the first of its addresses, where *dig* tries each address in turn. An IPv6
   address may carry a zone, e.g. `@fe80::1%eth0`. An IPv4 address in a short
-  form, e.g. `@8.8.8`, is read as the resolver of the OS reads it: as `8.8.0.8`
-  on Linux, as with *dig*, while Windows refuses it.
+  form, e.g. `@8.8.8`, or with a leading zero, e.g. `@192.168.001.010`, is read
+  as the resolver of the OS reads it. On Linux, as with *dig*, `@8.8.8` queries
+  `8.8.0.8`, and a leading zero makes a number octal, so `@192.168.001.010`
+  queries `192.168.1.8`. Windows refuses `@8.8.8`.
 
 ### Changed
 
