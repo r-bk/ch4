@@ -354,6 +354,10 @@ impl<'a, 'b> Output<'a, 'b> {
                         RDataFmt::fmt(&mut output, &loc)?;
                     }
                 }
+                Type::GPOS => {
+                    let gpos = mr.record_data::<Gpos>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &gpos)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

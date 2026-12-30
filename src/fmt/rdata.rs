@@ -533,6 +533,16 @@ impl<W: Write> RDataFormatter<W, data::Loc> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Gpos> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Gpos) -> Result<()> {
+        write_text(w, &d.latitude)?;
+        w.write_char(' ')?;
+        write_text(w, &d.longitude)?;
+        w.write_char(' ')?;
+        write_text(w, &d.altitude)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1460,6 +1470,34 @@ mod tests {
                 altitude,
             };
             assert_eq!(fmt(&loc), printed);
+        }
+    }
+
+    // Exercises GPOS, printed as dig does: the latitude, the longitude and
+    // the altitude in quotes, with the escapes of TXT text, in the order of
+    // the record. Simulates the example of RFC 1712 and strings that a
+    // server controls.
+    #[test]
+    fn gpos_prints_like_dig() {
+        let cases = [
+            // the example of RFC 1712 section 4
+            (
+                "-32.6882",
+                "116.8652",
+                "10.0",
+                r#""-32.6882" "116.8652" "10.0""#,
+            ),
+            // a double quote, a backslash and ESC
+            ("\"1\"", "2\\", "\x1b3", r#""\"1\"" "2\\" "\0273""#),
+        ];
+        for (latitude, longitude, altitude, printed) in cases {
+            // format a record of the case and compare with dig
+            let gpos = data::Gpos {
+                latitude: latitude.as_bytes().to_vec(),
+                longitude: longitude.as_bytes().to_vec(),
+                altitude: altitude.as_bytes().to_vec(),
+            };
+            assert_eq!(fmt(&gpos), printed);
         }
     }
 }
