@@ -374,6 +374,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let ipseckey = mr.record_data::<Ipseckey>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &ipseckey)?;
                 }
+                Type::DHCID => {
+                    let dhcid = mr.record_data::<Dhcid>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &dhcid)?;
+                }
+                Type::OPENPGPKEY => {
+                    let openpgpkey = mr.record_data::<Openpgpkey>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &openpgpkey)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
