@@ -121,6 +121,7 @@ impl<'a> Format<'a> {
             Type::NSEC3 => Self::short_rrset::<data::Nsec3>(msg),
             Type::NSEC3PARAM => Self::short_rrset::<data::Nsec3param>(msg),
             Type::CDS => Self::short_rrset::<data::Cds>(msg),
+            Type::RP => Self::short_rrset::<data::Rp>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

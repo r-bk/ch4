@@ -443,6 +443,13 @@ impl<W: Write> RDataFormatter<W, data::Https> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Rp> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Rp) -> Result<()> {
+        write!(w, "{} {}", d.mbox_dname, d.txt_dname)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +462,11 @@ mod tests {
         let mut s = String::new();
         RDataFmt::fmt(&mut s, d).expect("failed to format record data");
         s
+    }
+
+    // Parses the name of record data.
+    fn name(s: &str) -> Name {
+        s.parse().expect("failed to parse the name")
     }
 
     // Exercises the escapes of TXT text, which follow dig: \DDD for a byte
@@ -1224,6 +1236,31 @@ mod tests {
                 digest: digest.to_vec(),
             };
             assert_eq!(fmt(&ds), printed);
+        }
+    }
+
+    // Exercises RP, printed as dig does: the mailbox and the name of its TXT
+    // records. Simulates a record with both names, and one with the root
+    // name for both, which stands for neither.
+    #[test]
+    fn rp_prints_like_dig() {
+        let cases = [
+            // a mailbox and the name of its TXT records
+            (
+                "mbox.example.",
+                "txt.example.",
+                "mbox.example. txt.example.",
+            ),
+            // neither a mailbox nor TXT records
+            (".", ".", ". ."),
+        ];
+        for (mbox, txt, printed) in cases {
+            // format a record of the case and compare with dig
+            let rp = data::Rp {
+                mbox_dname: name(mbox),
+                txt_dname: name(txt),
+            };
+            assert_eq!(fmt(&rp), printed);
         }
     }
 }
