@@ -50,6 +50,16 @@ fn write_text<W: Write>(w: &mut W, text: &[u8]) -> Result<()> {
     Ok(())
 }
 
+fn write_strings<W: Write>(w: &mut W, strings: &[Vec<u8>]) -> Result<()> {
+    for (i, s) in strings.iter().enumerate() {
+        if i > 0 {
+            w.write_char(' ')?;
+        }
+        write_text(w, s)?;
+    }
+    Ok(())
+}
+
 fn write_tag<W: Write>(w: &mut W, tag: &[u8]) -> Result<()> {
     for &b in tag {
         match b {
@@ -907,13 +917,7 @@ impl<W: Write> RDataFormatter<W, data::Avc> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Wallet> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Wallet) -> Result<()> {
-        for (i, s) in d.strings.iter().enumerate() {
-            if i > 0 {
-                w.write_char(' ')?;
-            }
-            write_text(w, s)?;
-        }
-        Ok(())
+        write_strings(w, &d.strings)
     }
 }
 
