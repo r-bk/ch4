@@ -1,0 +1,22 @@
+; Records of class CH. dig prints the data of a type that it reads in class
+; IN alone, such as AAAA, in the generic form in another class, as ch4 does.
+; No record is of type A, which holds a Chaosnet address in class CH: dig
+; prints the address, while ch4 prints the generic form. No record is of type
+; SVCB or HTTPS either: BIND 9.20 aborts on loading one of class CH.
+$TTL 3600
+example. 3600 CH SOA ns.example. hostmaster.example. 2026123001 7200 3600 1209600 300
+example. 3600 CH NS ns.example.
+txt.example. 3600 CH TXT "chaos"
+aaaa.example. 3600 CH AAAA \# 16 20010db8000000000000000000000001
+apl.example. 3600 CH APL \# 8 00011503c0a82000
+dhcid.example. 3600 CH DHCID \# 4 00020163
+kx.example. 3600 CH KX \# 3 000a00
+nsap.example. 3600 CH NSAP \# 4 47000580
+px.example. 3600 CH PX \# 4 000a0000
+srv.example. 3600 CH SRV \# 7 000a003c13c400
+wks.example. 3600 CH WKS \# 6 c00002010600
+a6.example. 3600 CH A6 \# 17 4000010002000300040670726566697800
+atma.example. 3600 CH ATMA \# 3 013132
+eid.example. 3600 CH EID \# 2 0102
+nimloc.example. 3600 CH NIMLOC \# 2 0304
+nsap-ptr.example. 3600 CH NSAP-PTR \# 6 04686f737400

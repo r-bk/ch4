@@ -26,6 +26,20 @@ is_printed() {
     [[ $printed == *[[:space:]]$1[[:space:]]* ]]
 }
 
+# the types whose data ch4 prints in class IN alone, but A, which it prints
+# in class HS too; in another class ch4 prints their data in the generic
+# form, as dig does but for A of class CH, which no zone holds, and +short
+# of ch4 fails on them
+class_in_only=" A A6 AAAA APL ATMA DHCID EID HTTPS KX NIMLOC NSAP NSAP-PTR PX SRV
+ SVCB WKS "
+
+# Tells whether ch4 prints the data of a type in a class in the generic form.
+is_generic_in() {
+    local class=$1 rtype=$2
+    [[ $class != IN && $class_in_only == *[[:space:]]$rtype[[:space:]]* ]] &&
+        ! [[ $class == HS && $rtype == A ]]
+}
+
 run_dig() {
     docker exec "$container" dig @127.0.0.1 +norec "$@"
 }
@@ -73,10 +87,11 @@ comparable() {
     done
 }
 
-# Lists the owner and type of every record of the zones, in lowercase.
+# Lists the owner, class and type of every record of the zones, in
+# lowercase.
 zone_records() {
     grep -h -v -e '^[;$]' -e '^$' "$dir"/*.zone |
-        awk '{ print tolower($1), tolower($4) }' | sort -u
+        awk '{ print tolower($1), tolower($3), tolower($4) }' | sort -u
 }
 
 failures=0
@@ -109,59 +124,65 @@ docker run -d --name "$container" --cpus=1 --memory=256m \
     -v "$zones:/etc/bind:ro" "$image" -g -c /etc/bind/named.conf >/dev/null
 address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$container")
 
-# wait until every zone is loaded
-mapfile -t zone_names < <(awk '/^zone/ { gsub(/"/, "", $2); print $2 }' "$dir/named.conf")
-for zone in "${zone_names[@]}"; do
+# wait until every zone is loaded, in its class
+mapfile -t zone_classes < <(
+    grep -h -v -e '^[;$]' -e '^$' "$dir"/*.zone | awk '$4 == "SOA" { print $1, $3 }'
+)
+for zone_class in "${zone_classes[@]}"; do
+    read -r zone class <<<"$zone_class"
     for _ in $(seq 50); do
-        if [[ $(run_dig +noall +answer "$zone" SOA 2>/dev/null) == *SOA* ]]; then
+        if [[ $(run_dig +noall +answer "$zone" SOA "$class" 2>/dev/null) == *SOA* ]]; then
             continue 2
         fi
         sleep 0.2
     done
-    echo "BIND did not load the zone $zone"
+    echo "BIND did not load the zone $zone of class $class"
     docker logs "$container"
     exit 1
 done
 
-# Query every owner and type of the zones. BIND answers no query for RRSIG
-# and NSEC3 records: it sends an RRSIG record with the records it signs, and
-# an NSEC3 record in the denial of a name.
-mapfile -t owner_types < <(
+# Query every owner, class and type of the zones. BIND answers no query for
+# RRSIG and NSEC3 records: it sends an RRSIG record with the records it
+# signs, and an NSEC3 record in the denial of a name.
+mapfile -t questions < <(
     grep -h -v -e '^[;$]' -e '^$' "$dir"/*.zone |
-        awk '$4 != "RRSIG" && $4 != "NSEC3" { print $1, $4 }' |
+        awk '$4 != "RRSIG" && $4 != "NSEC3" { print $1, $3, $4 }' |
         sort -u
 )
 
 # the denial of a name that does not exist, with its NSEC3 records
-owner_types+=("nx.nsec3.example. A")
+questions+=("nx.nsec3.example. IN A")
 
 seen=""
-for owner_type in "${owner_types[@]}"; do
-    read -r owner rtype <<<"$owner_type"
+for question in "${questions[@]}"; do
+    read -r owner class rtype <<<"$question"
     queries=$((queries + 1))
 
     # print the response and compare its records
     expected=$(run_dig +dnssec +noall +answer +authority +additional \
-        "$owner" "$rtype" | columns)
+        "$owner" "$rtype" "$class" | columns)
     seen+="$expected"$'\n'
     expected=$(printf '%s\n' "$expected" | comparable)
-    actual=$(run_ch4 +dnssec "$owner" "$rtype" | records | columns |
-        comparable)
-    check "$owner $rtype" "$expected" "$actual"
+    actual=$(run_ch4 +dnssec "$owner" "$rtype" "$class" | records |
+        columns | comparable)
+    check "$owner $class $rtype" "$expected" "$actual"
 
     # print the record data alone with +short, for a printed type that the
     # zones hold; +short fails on a LOC record of a version other than 0,
-    # which rsdns refuses, while dig prints it in the generic form
-    if is_printed "$rtype" && [[ $owner != nx.* && $owner != loc-v1.* ]]; then
-        expected=$(run_dig +short "$owner" "$rtype" | sort)
-        actual=$(run_ch4 +short "$owner" "$rtype" | sort)
-        check "$owner $rtype +short" "$expected" "$actual"
+    # which rsdns refuses, and on a record that dig prints in the generic form
+    # in its class, while dig prints them in the generic form
+    if is_printed "$rtype" && ! is_generic_in "$class" "$rtype" &&
+        [[ $owner != nx.* && $owner != loc-v1.* ]]; then
+        expected=$(run_dig +short "$owner" "$rtype" "$class" | sort)
+        actual=$(run_ch4 +short "$owner" "$rtype" "$class" | sort)
+        check "$owner $class $rtype +short" "$expected" "$actual"
     fi
 done
 
 # check that every record of the zones was in a response
 missing=$(comm -23 <(zone_records) <(
-    printf '%s' "$seen" | awk 'NF { print tolower($1), tolower($4) }' | sort -u
+    printf '%s' "$seen" |
+        awk 'NF { print tolower($1), tolower($3), tolower($4) }' | sort -u
 ))
 if [[ -n $missing ]]; then
     fail "records in no response:"

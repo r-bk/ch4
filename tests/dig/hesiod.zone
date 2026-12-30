@@ -1,0 +1,9 @@
+; Records of class HS. dig prints the data of A as an IPv4 address in class
+; HS too, and of a type that it reads in class IN alone, such as AAAA, in the
+; generic form, as ch4 does.
+$TTL 3600
+example. 3600 HS SOA ns.example. hostmaster.example. 2026123001 7200 3600 1209600 300
+example. 3600 HS NS ns.example.
+ns.example. 3600 HS A 192.0.2.53
+txt.example. 3600 HS TXT "hesiod"
+aaaa.example. 3600 HS AAAA \# 16 20010db8000000000000000000000001
