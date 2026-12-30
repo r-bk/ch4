@@ -181,6 +181,9 @@ impl<'a> Format<'a> {
             Type::RKEY => Self::short_rrset::<data::Rkey>(msg),
             Type::A6 => Self::short_rrset::<data::A6>(msg),
             Type::AMTRELAY => Self::short_rrset::<data::Amtrelay>(msg),
+            Type::EID => Self::short_rrset::<data::Eid>(msg),
+            Type::NIMLOC => Self::short_rrset::<data::Nimloc>(msg),
+            Type::ATMA => Self::short_rrset::<data::Atma>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

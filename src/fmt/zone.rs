@@ -550,6 +550,26 @@ impl<'a, 'b> Output<'a, 'b> {
                     let amtrelay = mr.record_data::<Amtrelay>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &amtrelay)?;
                 }
+                Type::EID => {
+                    let eid = mr.record_data::<Eid>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &eid)?;
+                }
+                Type::NIMLOC => {
+                    let nimloc = mr.record_data::<Nimloc>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &nimloc)?;
+                }
+                Type::ATMA => {
+                    if matches!(
+                        mr.record_data_bytes_at(rec_header.marker())?,
+                        [format, _, ..] if *format > 1
+                    ) {
+                        let bytes = mr.record_data_bytes(rec_header.marker())?;
+                        write_generic(&mut output, bytes)?;
+                    } else {
+                        let atma = mr.record_data::<Atma>(rec_header.marker())?;
+                        RDataFmt::fmt(&mut output, &atma)?;
+                    }
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
@@ -812,6 +832,45 @@ mod tests {
             records.ends_with("LOC    \\# 16 011216138A8C5C407B8B2A2400989680\n"),
             "{records}"
         );
+    }
+
+    // Exercises an ATMA record of a format other than 0 and 1, which rsdns
+    // refuses and dig prints in its generic form, and one that holds the
+    // format alone, which both refuse. Simulates responses with ATMA records
+    // of format 2.
+    #[test]
+    fn atma_of_another_format_prints_generic() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        let cases: [(&[u8], Option<&str>); 2] = [
+            (b"\x02\x01\x02", Some("ATMA   \\# 3 020102\n")),
+            (b"\x02", None),
+        ];
+        for (data, printed) in cases {
+            // a response to example. A with an ATMA record that holds data in
+            // place of the A record
+            let mut msg = response(PLAIN, PLAIN);
+            msg.truncate(msg.len() - 14);
+            msg.extend_from_slice(b"\x00\x22\x00\x01\x00\x00\x01\x2c\x00");
+            msg.push(data.len() as u8);
+            msg.extend_from_slice(data);
+
+            // the answer section prints the record in the generic form of
+            // dig, or fails on the record that holds the format alone
+            let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+            let mut mr = MessageReader::new(&msg).expect("failed to read the message");
+            let header = mr.header().expect("failed to read the header");
+            output
+                .format_question(&mut mr)
+                .expect("failed to format the question");
+            let records = output.format_records(&mut mr, &header);
+            match printed {
+                Some(printed) => {
+                    let records = records.expect("failed to format the records");
+                    assert!(records.ends_with(printed), "{records}");
+                }
+                None => assert!(records.is_err()),
+            }
+        }
     }
 
     // Exercises records of a type whose data dig reads in class IN alone,

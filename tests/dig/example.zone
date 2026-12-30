@@ -159,6 +159,7 @@ nimloc.example. 3600 IN NIMLOC 32251A030067
 nimloc.example. 3600 IN NIMLOC 75234159EAC457800920
 atma.example. 3600 IN ATMA 39.246f.000e7c9c0312.0001.0001.000012345678.00
 atma.example. 3600 IN ATMA +358400123456
+atma-format2.example. 3600 IN ATMA \# 3 020102
 sink.example. 3600 IN SINK 1 2 3 AQIDBA==
 sink.example. 3600 IN SINK 4 5 6
 ninfo.example. 3600 IN NINFO "info \"quoted\""
