@@ -635,6 +635,18 @@ impl<W: Write> RDataFormatter<W, data::Ipseckey> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Dhcid> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Dhcid) -> Result<()> {
+        write_base64(w, &d.data)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Openpgpkey> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Openpgpkey) -> Result<()> {
+        write_base64(w, &d.public_key)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1783,6 +1795,48 @@ mod tests {
                 public_key,
             };
             assert_eq!(fmt(&ipseckey), printed);
+        }
+    }
+
+    // Exercises DHCID, printed as dig does: the data in base64 with a space
+    // after every 56 characters. Simulates the example of RFC 4701 section
+    // 3.6, and data longer than one split.
+    #[test]
+    fn dhcid_prints_like_dig() {
+        // decode the example and format a record that holds it, and compare
+        // with dig
+        let printed = "AAIBY2/AuCccgoJbsaxcQc9TUapptP69lOjxfNuVAA2kjEA=";
+        let dhcid = data::Dhcid {
+            data: Base64Engine.decode(printed).unwrap(),
+        };
+        assert_eq!(fmt(&dhcid), printed);
+
+        // format data longer than one split and compare with dig
+        let dhcid = data::Dhcid { data: vec![0; 45] };
+        let printed = format!("{} AAAA", "A".repeat(56));
+        assert_eq!(fmt(&dhcid), printed);
+    }
+
+    // Exercises OPENPGPKEY, printed as dig does: the key in base64 with a
+    // space after every 56 characters. Simulates a short key and one longer
+    // than one split.
+    #[test]
+    fn openpgpkey_prints_like_dig() {
+        let cases: [(&[u8], &str); 2] = [
+            // a key shorter than one split
+            (b"\x01\x02\x03", "AQID"),
+            // a key longer than one split
+            (
+                &[0; 45],
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AAAA",
+            ),
+        ];
+        for (public_key, printed) in cases {
+            // format a record of the case and compare with dig
+            let openpgpkey = data::Openpgpkey {
+                public_key: public_key.to_vec(),
+            };
+            assert_eq!(fmt(&openpgpkey), printed);
         }
     }
 }
