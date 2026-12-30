@@ -438,6 +438,38 @@ impl<'a, 'b> Output<'a, 'b> {
                     let eui64 = mr.record_data::<Eui64>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &eui64)?;
                 }
+                Type::MD => {
+                    let md = mr.record_data::<Md>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &md)?;
+                }
+                Type::MF => {
+                    let mf = mr.record_data::<Mf>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &mf)?;
+                }
+                Type::MB => {
+                    let mb = mr.record_data::<Mb>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &mb)?;
+                }
+                Type::MG => {
+                    let mg = mr.record_data::<Mg>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &mg)?;
+                }
+                Type::MR => {
+                    let rename = mr.record_data::<Mr>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &rename)?;
+                }
+                Type::MINFO => {
+                    let minfo = mr.record_data::<Minfo>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &minfo)?;
+                }
+                Type::NULL => {
+                    let null = mr.record_data::<Null>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &null)?;
+                }
+                Type::WKS => {
+                    let wks = mr.record_data::<Wks>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &wks)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;

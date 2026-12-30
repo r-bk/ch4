@@ -35,18 +35,7 @@ const DNSSEC_ALGORITHMS: &[(u8, &str)] = &[
     (253, "PRIVATEDNS"),
     (254, "PRIVATEOID"),
 ];
-
-macro_rules! obsolete {
-    ($RR:ident) => {
-        // https://en.wikipedia.org/wiki/List_of_DNS_record_types#Obsolete_record_types
-        impl<W: Write> RDataFormatter<W, data::$RR> for RDataFmt {
-            fn fmt(w: &mut W, _d: &data::$RR) -> Result<()> {
-                write!(w, "OBSOLETE RTYPE")?;
-                Ok(())
-            }
-        }
-    };
-}
+const WKS_MAX_BITMAP: usize = 8192;
 
 fn write_text<W: Write>(w: &mut W, text: &[u8]) -> Result<()> {
     w.write_char('"')?;
@@ -355,9 +344,6 @@ impl<W: Write> RDataFormatter<W, data::Ns> for RDataFmt {
     }
 }
 
-obsolete!(Md);
-obsolete!(Mf);
-
 impl<W: Write> RDataFormatter<W, data::Cname> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Cname) -> Result<()> {
         write!(w, "{}", d.cname)?;
@@ -376,12 +362,6 @@ impl<W: Write> RDataFormatter<W, data::Soa> for RDataFmt {
     }
 }
 
-obsolete!(Mb);
-obsolete!(Mg);
-obsolete!(Mr);
-obsolete!(Null);
-obsolete!(Wks);
-
 impl<W: Write> RDataFormatter<W, data::Ptr> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Ptr) -> Result<()> {
         write!(w, "{}", d.ptrdname)?;
@@ -396,8 +376,6 @@ impl<W: Write> RDataFormatter<W, data::Hinfo> for RDataFmt {
         write_text(w, &d.os)
     }
 }
-
-obsolete!(Minfo);
 
 impl<W: Write> RDataFormatter<W, data::Mx> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Mx) -> Result<()> {
@@ -816,6 +794,71 @@ impl<W: Write> RDataFormatter<W, data::Eui48> for RDataFmt {
 impl<W: Write> RDataFormatter<W, data::Eui64> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Eui64) -> Result<()> {
         write_eui(w, &d.address)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Md> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Md) -> Result<()> {
+        write!(w, "{}", d.madname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Mf> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Mf) -> Result<()> {
+        write!(w, "{}", d.madname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Mb> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Mb) -> Result<()> {
+        write!(w, "{}", d.madname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Mg> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Mg) -> Result<()> {
+        write!(w, "{}", d.mgmname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Mr> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Mr) -> Result<()> {
+        write!(w, "{}", d.newname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Minfo> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Minfo) -> Result<()> {
+        write!(w, "{} {}", d.rmailbx, d.emailbx)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Null> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Null) -> Result<()> {
+        write_generic(w, &d.anything)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Wks> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Wks) -> Result<()> {
+        if d.bitmap.len() > WKS_MAX_BITMAP || d.bitmap.last() == Some(&0) {
+            return Err(rsdns::Error::from(rsdns::errors::kind::BAD_RECORD_DATA).into());
+        }
+        write!(w, "{} {}", d.address, d.protocol)?;
+        for (i, &b) in d.bitmap.iter().enumerate() {
+            for j in 0..8 {
+                if b & (0x80 >> j) != 0 {
+                    write!(w, " {}", i * 8 + j)?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -2338,5 +2381,99 @@ mod tests {
             address: [0x00, 0x00, 0x5e, 0xef, 0x10, 0x00, 0x00, 0x2a],
         };
         assert_eq!(fmt(&eui64), "00-00-5e-ef-10-00-00-2a");
+    }
+
+    // Exercises MD, MF, MB, MG, MR and MINFO, printed as dig does: their
+    // names. Simulates records of the obsolete types of RFC 1035.
+    #[test]
+    fn obsolete_names_print_like_dig() {
+        // format a record of every type and compare with dig
+        let madname = || name("madname.example.");
+        assert_eq!(fmt(&data::Md { madname: madname() }), "madname.example.");
+        assert_eq!(fmt(&data::Mf { madname: madname() }), "madname.example.");
+        assert_eq!(fmt(&data::Mb { madname: madname() }), "madname.example.");
+        let mg = data::Mg {
+            mgmname: name("mgmname.example."),
+        };
+        assert_eq!(fmt(&mg), "mgmname.example.");
+        let mr = data::Mr {
+            newname: name("newname.example."),
+        };
+        assert_eq!(fmt(&mr), "newname.example.");
+        let minfo = data::Minfo {
+            rmailbx: name("rmailbx.example."),
+            emailbx: name("emailbx.example."),
+        };
+        assert_eq!(fmt(&minfo), "rmailbx.example. emailbx.example.");
+    }
+
+    // Exercises NULL, printed as dig does: in the generic form of RFC 3597,
+    // in uppercase hex with a space after every 56 digits. Simulates empty
+    // data, a few octets and data longer than one split.
+    #[test]
+    fn null_prints_like_dig() {
+        let cases = [
+            // empty data
+            (vec![], "\\# 0"),
+            // a few octets
+            (vec![0x01, 0x02, 0xfe, 0xff], "\\# 4 0102FEFF"),
+            // data longer than one split
+            (
+                (0..29).collect(),
+                "\\# 29 000102030405060708090A0B0C0D0E0F101112131415161718191A1B 1C",
+            ),
+        ];
+        for (anything, printed) in cases {
+            // format a record of the case and compare with dig
+            let null = data::Null { anything };
+            assert_eq!(fmt(&null), printed);
+        }
+    }
+
+    // Exercises WKS, printed as dig does: the address, the protocol as a
+    // number, and the number of every port that the bitmap holds, and the
+    // bitmaps that dig refuses. Simulates the services of a host, an empty
+    // bitmap, the highest port, and bitmaps too long or ending in a zero
+    // octet.
+    #[test]
+    fn wks_prints_like_dig() {
+        // set the bits of ports 21, 25, 80 and 443 in a bitmap
+        let mut services = vec![0; 56];
+        for port in [21, 25, 80, 443] {
+            services[port / 8] |= 0x80 >> (port % 8);
+        }
+        let cases = [
+            // ports 21, 25, 80 and 443 of TCP
+            (6, services, "192.0.2.1 6 21 25 80 443"),
+            // port 0 and no other
+            (17, vec![0x80], "192.0.2.1 17 0"),
+            // an empty bitmap
+            (6, vec![], "192.0.2.1 6"),
+            // port 65535, in the last octet of the longest bitmap
+            (6, [vec![0; 8191], vec![0x01]].concat(), "192.0.2.1 6 65535"),
+        ];
+        for (protocol, bitmap, printed) in cases {
+            // format a record of the case and compare with dig
+            let wks = data::Wks {
+                address: "192.0.2.1".parse().unwrap(),
+                protocol,
+                bitmap,
+            };
+            assert_eq!(fmt(&wks), printed);
+        }
+
+        for bitmap in [[vec![0; 8192], vec![0x01]].concat(), vec![0x80, 0]] {
+            // a bitmap longer than 8192 octets or one that ends in a zero
+            // octet fails as malformed, as dig refuses it
+            let wks = data::Wks {
+                address: "192.0.2.1".parse().unwrap(),
+                protocol: 6,
+                bitmap,
+            };
+            let err = RDataFmt::fmt(&mut String::new(), &wks)
+                .err()
+                .map(|e| e.to_string());
+            assert_eq!(err.as_deref(), Some("record data is malformed"));
+        }
     }
 }
