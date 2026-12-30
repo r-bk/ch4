@@ -750,6 +750,15 @@ impl<W: Write> RDataFormatter<W, data::Zonemd> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Dsync> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Dsync) -> Result<()> {
+        write!(w, "{} ", d.rrtype)?;
+        write_mnemonic(w, d.scheme.name(), d.scheme)?;
+        write!(w, " {} {}", d.port, d.target)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2173,6 +2182,36 @@ mod tests {
                 digest,
             };
             assert_eq!(fmt(&zonemd), printed);
+        }
+    }
+
+    // Exercises DSYNC, printed as dig does: the type by name, the scheme by
+    // its mnemonic or as a number when it has none, the port and the target.
+    // Simulates the example of RFC 9859 and a type and a scheme that have no
+    // name.
+    #[test]
+    fn dsync_prints_like_dig() {
+        let cases = [
+            // the CDS example of RFC 9859 section 2.3
+            (
+                Type::CDS,
+                1,
+                5359,
+                "cds-scanner.example.net.",
+                "CDS NOTIFY 5359 cds-scanner.example.net.",
+            ),
+            // a type and a scheme with no name, and the root name
+            (Type::from(65000), 200, 0, ".", "TYPE65000 200 0 ."),
+        ];
+        for (rrtype, scheme, port, target, printed) in cases {
+            // format a record of the case and compare with dig
+            let dsync = data::Dsync {
+                rrtype,
+                scheme: scheme.into(),
+                port,
+                target: name(target),
+            };
+            assert_eq!(fmt(&dsync), printed);
         }
     }
 }
