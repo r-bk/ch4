@@ -133,7 +133,9 @@ Arguments:
           to be queried.
           
           
-          @<nameserver> - specifies the nameserver IP address.
+          @<nameserver> - specifies the nameserver, by IP address or by name.
+                          A name is resolved by the resolver of the OS, and
+                          the first of its addresses is used.
                           If not specified, the first nameserver from OS
                           configuration is used.
           
