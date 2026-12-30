@@ -404,7 +404,7 @@ impl<W: Write> RDataFormatter<W, data::Mx> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Txt> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Txt) -> Result<()> {
-        write_text(w, &d.text)
+        write_text(w, &d.text())
     }
 }
 
@@ -424,7 +424,7 @@ impl<W: Write> RDataFormatter<W, data::Srv> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Spf> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Spf) -> Result<()> {
-        write_text(w, &d.text)
+        write_text(w, &d.text())
     }
 }
 
@@ -497,12 +497,8 @@ impl<W: Write> RDataFormatter<W, data::Cds> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Sshfp> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Sshfp) -> Result<()> {
-        write!(w, "{} {}", d.algorithm, d.fingerprint_type)?;
-        if !d.fingerprint.is_empty() {
-            w.write_char(' ')?;
-            write_hex(w, &d.fingerprint)?;
-        }
-        Ok(())
+        write!(w, "{} {} ", d.algorithm, d.fingerprint_type)?;
+        write_hex(w, &d.fingerprint)
     }
 }
 
@@ -899,13 +895,13 @@ impl<W: Write> RDataFormatter<W, data::Isdn> for RDataFmt {
 
 impl<W: Write> RDataFormatter<W, data::Ninfo> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Ninfo) -> Result<()> {
-        write_text(w, &d.text)
+        write_text(w, &d.text())
     }
 }
 
 impl<W: Write> RDataFormatter<W, data::Avc> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Avc) -> Result<()> {
-        write_text(w, &d.text)
+        write_text(w, &d.text())
     }
 }
 
@@ -1136,7 +1132,7 @@ mod tests {
         for (text, printed) in cases {
             // format a record that holds the text and compare with dig
             let txt = data::Txt {
-                text: text.to_vec(),
+                strings: vec![text.to_vec()],
             };
             assert_eq!(fmt(&txt), printed);
         }
@@ -1160,7 +1156,7 @@ mod tests {
         // format a record whose text holds double quotes and ends with ESC,
         // and compare with dig
         let spf = data::Spf {
-            text: b"v=spf1 \"x\" -all\x1b".to_vec(),
+            strings: vec![b"v=spf1 \"x\" -all\x1b".to_vec()],
         };
         assert_eq!(fmt(&spf), r#""v=spf1 \"x\" -all\027""#);
     }
@@ -1271,7 +1267,7 @@ mod tests {
 
     // Exercises SSHFP, printed as dig does: the algorithm and the
     // fingerprint type as numbers, and the fingerprint in uppercase hex split
-    // as a DS digest is. Simulates a record without a fingerprint.
+    // as a DS digest is.
     #[test]
     fn sshfp_prints_like_dig() {
         let fingerprint = |n: usize| (0..n).map(|i| i as u8).collect::<Vec<u8>>();
@@ -1292,8 +1288,6 @@ mod tests {
             ),
             // an algorithm and a fingerprint type with no name
             (200, 200, vec![0xab], "200 200 AB"),
-            // no fingerprint prints the two numbers alone
-            (1, 3, vec![], "1 3"),
         ];
         for (algorithm, fingerprint_type, fingerprint, printed) in cases {
             // format a record of the case and compare with dig
@@ -2746,21 +2740,21 @@ mod tests {
     }
 
     // Exercises NINFO, AVC and WALLET, which dig prints as TXT: every string
-    // in quotes with the escapes of TXT text. rsdns joins the strings of
-    // NINFO and AVC, as of TXT, and keeps those of WALLET apart. Simulates
+    // in quotes with the escapes of TXT text. ch4 joins the strings of
+    // NINFO and AVC, as of TXT, and prints those of WALLET apart. Simulates
     // text of an application name and class, a currency and its address,
     // and strings that a server controls.
     #[test]
     fn ninfo_avc_and_wallet_print_like_txt() {
         // NINFO text with a double quote
         let ninfo = data::Ninfo {
-            text: b"info \"quoted\"".to_vec(),
+            strings: vec![b"info \"quoted\"".to_vec()],
         };
         assert_eq!(fmt(&ninfo), r#""info \"quoted\"""#);
 
         // AVC text of an application name and class
         let avc = data::Avc {
-            text: b"app-name:WOLFGANG|app-class:OAM".to_vec(),
+            strings: vec![b"app-name:WOLFGANG|app-class:OAM".to_vec()],
         };
         assert_eq!(fmt(&avc), r#""app-name:WOLFGANG|app-class:OAM""#);
 

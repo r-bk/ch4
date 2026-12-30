@@ -6,8 +6,8 @@
 ; names them as BIND does on its main branch, while dig 9.20 prints key7 and
 ; TYPE128.
 ;
-; No NINFO or AVC record holds more than one string: rsdns joins the strings
-; of a record, while dig prints each.
+; No NINFO or AVC record holds more than one string: ch4 joins the strings of
+; a record, while dig prints each.
 ;
 ; UINFO, UID, GID and UNSPEC records hold data in the generic form: rsdns
 ; names these types but reads no data of them, as no document defines it.
