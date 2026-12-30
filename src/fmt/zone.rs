@@ -28,7 +28,7 @@ struct Sizes {
     rdlen: usize,
 }
 
-struct ClassName(Class);
+pub(super) struct ClassName(pub(super) Class);
 
 impl Display for ClassName {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -1,5 +1,8 @@
-use crate::errors::Result;
-use rsdns::records::Type;
+use crate::{errors::Result, fmt::zone::ClassName};
+use rsdns::{
+    message::reader::MessageReader,
+    records::{Class, Type},
+};
 use std::fmt::Write;
 
 const CHUNK_LEN: usize = 12;
@@ -7,6 +10,15 @@ const CHUNK_LEN: usize = 12;
 #[inline]
 fn is_ascii_printable(b: &u8) -> bool {
     (0x20..=0x7E).contains(b)
+}
+
+fn question_class(msg: &[u8]) -> Option<Class> {
+    let mut mr = MessageReader::new(msg).ok()?;
+    mr.header().ok()?;
+    if !mr.has_questions() {
+        return None;
+    }
+    mr.the_question_ref().ok().map(|q| q.qclass)
 }
 
 pub fn fmt<W: Write>(
@@ -17,7 +29,10 @@ pub fn fmt<W: Write>(
     msg: &[u8],
 ) -> Result<()> {
     if let (Some(qt), Some(qn)) = (qtype, qname) {
-        writeln!(w, "// {qt} {qn}")?;
+        match question_class(msg) {
+            Some(qc) if qc != Class::IN => writeln!(w, "// {qt} {qn} {}", ClassName(qc))?,
+            _ => writeln!(w, "// {qt} {qn}")?,
+        }
     }
 
     writeln!(w, "#[rustfmt::skip]")?;
@@ -68,4 +83,42 @@ pub fn fmt<W: Write>(
 
     writeln!(w, "];")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Builds the response to a query for version.bind. TXT of class class,
+    // without records.
+    fn response(class: &[u8; 2]) -> Vec<u8> {
+        let mut msg = Vec::new();
+        // header: id 0, a response, one question, no records
+        msg.extend_from_slice(b"\x00\x00\x80\x00\x00\x01\x00\x00\x00\x00\x00\x00");
+        // question: version.bind. TXT of class class
+        msg.extend_from_slice(b"\x07version\x04bind\x00\x00\x10");
+        msg.extend_from_slice(class);
+        msg
+    }
+
+    // Exercises the comment that heads the array, which names the query type
+    // and name, and the class of the question unless it is IN. Simulates the
+    // responses to queries of the classes IN, CH and 0, and a message too
+    // short to hold a question.
+    #[test]
+    fn header_names_the_class() {
+        let cases = [
+            (response(b"\x00\x01"), "// TXT version.bind"),
+            (response(b"\x00\x03"), "// TXT version.bind CH"),
+            (response(b"\x00\x00"), "// TXT version.bind RESERVED0"),
+            (b"\x00\x00".to_vec(), "// TXT version.bind"),
+        ];
+        for (msg, header) in cases {
+            // format the message and compare the first line of the output
+            let mut s = String::new();
+            fmt(&mut s, Some(Type::TXT), Some("version.bind"), "M0", &msg)
+                .expect("failed to format the message");
+            assert_eq!(s.lines().next(), Some(header));
+        }
+    }
 }
