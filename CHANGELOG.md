@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fail on a response with a malformed record of a type that ch4 now prints as
   dig does, such as an `RP` record that ends in the middle of a name. Until now
   ch4 printed its data in the generic form, as `+gen` still does.
+- print `MD`, `MF`, `MB`, `MG`, `MR`, `MINFO`, `NULL` and `WKS` records as *dig*
+  does. Until now `+short` printed `OBSOLETE RTYPE` for them, and the other
+  output printed their data in the generic form. `NULL` records keep the generic
+  form, now in uppercase hex with a space after every 56 digits.
 - print the `NXNAME` type in the bitmap of an `NSEC` or `NSEC3` record by name,
   although dig 9.20 prints `TYPE128`.
 
