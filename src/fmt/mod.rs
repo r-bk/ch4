@@ -146,6 +146,8 @@ impl<'a> Format<'a> {
             Type::L32 => Self::short_rrset::<data::L32>(msg),
             Type::L64 => Self::short_rrset::<data::L64>(msg),
             Type::LP => Self::short_rrset::<data::Lp>(msg),
+            Type::EUI48 => Self::short_rrset::<data::Eui48>(msg),
+            Type::EUI64 => Self::short_rrset::<data::Eui64>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

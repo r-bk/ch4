@@ -430,6 +430,14 @@ impl<'a, 'b> Output<'a, 'b> {
                     let lp = mr.record_data::<Lp>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &lp)?;
                 }
+                Type::EUI48 => {
+                    let eui48 = mr.record_data::<Eui48>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &eui48)?;
+                }
+                Type::EUI64 => {
+                    let eui64 = mr.record_data::<Eui64>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &eui64)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
