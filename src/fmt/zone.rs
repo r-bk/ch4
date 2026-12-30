@@ -1,7 +1,7 @@
 use crate::{
     args::Args,
     errors::{Result, kind},
-    fmt::rdata::{RDataFmt, RDataFormatter},
+    fmt::rdata::{RDataFmt, RDataFormatter, write_generic},
 };
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
@@ -341,6 +341,19 @@ impl<'a, 'b> Output<'a, 'b> {
                     let dname = mr.record_data::<Dname>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &dname)?;
                 }
+                Type::LOC => {
+                    if mr
+                        .record_data_bytes_at(rec_header.marker())?
+                        .first()
+                        .is_some_and(|&version| version != 0)
+                    {
+                        let bytes = mr.record_data_bytes(rec_header.marker())?;
+                        write_generic(&mut output, bytes)?;
+                    } else {
+                        let loc = mr.record_data::<Loc>(rec_header.marker())?;
+                        RDataFmt::fmt(&mut output, &loc)?;
+                    }
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
@@ -574,5 +587,34 @@ mod tests {
                 format!(";; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:{flags}; udp: 1232\n")
             );
         }
+    }
+
+    // Exercises a LOC record of a version other than 0, which rsdns refuses
+    // and dig prints in its generic form. Simulates a response with a LOC
+    // record of version 1.
+    #[test]
+    fn loc_of_another_version_prints_generic() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        // a response to example. A with a LOC record of version 1 in place of
+        // the A record
+        let mut msg = response(PLAIN, PLAIN);
+        msg.truncate(msg.len() - 14);
+        msg.extend_from_slice(b"\x00\x1d\x00\x01\x00\x00\x01\x2c\x00\x10");
+        msg.extend_from_slice(b"\x01\x12\x16\x13\x8a\x8c\x5c\x40\x7b\x8b\x2a\x24\x00\x98\x96\x80");
+
+        // the answer section prints the record in the generic form of dig
+        let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+        let mut mr = MessageReader::new(&msg).expect("failed to read the message");
+        let header = mr.header().expect("failed to read the header");
+        output
+            .format_question(&mut mr)
+            .expect("failed to format the question");
+        let records = output
+            .format_records(&mut mr, &header)
+            .expect("failed to format the records");
+        assert!(
+            records.ends_with("LOC    \\# 16 011216138A8C5C407B8B2A2400989680\n"),
+            "{records}"
+        );
     }
 }

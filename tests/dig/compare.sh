@@ -18,7 +18,7 @@ ch4=$1
 # type in the generic form of RFC 3597, and +short fails on it
 printed=" A NS CNAME SOA PTR HINFO MX TXT AAAA SRV SPF CAA DS SSHFP TLSA NAPTR
  SVCB HTTPS DNSKEY CDNSKEY RRSIG NSEC NSEC3 NSEC3PARAM CDS RP AFSDB KX PX
- DNAME "
+ DNAME LOC "
 
 is_printed() {
     [[ $printed == *[[:space:]]$1[[:space:]]* ]]
@@ -148,8 +148,9 @@ for owner_type in "${owner_types[@]}"; do
     check "$owner $rtype" "$expected" "$actual"
 
     # print the record data alone with +short, for a printed type that the
-    # zones hold
-    if is_printed "$rtype" && [[ $owner != nx.* ]]; then
+    # zones hold; +short fails on a LOC record of a version other than 0,
+    # which rsdns refuses, while dig prints it in the generic form
+    if is_printed "$rtype" && [[ $owner != nx.* && $owner != loc-v1.* ]]; then
         expected=$(run_dig +short "$owner" "$rtype" | sort)
         actual=$(run_ch4 +short "$owner" "$rtype" | sort)
         check "$owner $rtype +short" "$expected" "$actual"

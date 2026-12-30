@@ -15,6 +15,8 @@ use std::{
 
 const SPLIT_WIDTH: usize = 56;
 const BASE32HEX: &[u8; 32] = b"0123456789ABCDEFGHIJKLMNOPQRSTUV";
+const LOC_ZERO_ANGLE: u32 = 0x8000_0000;
+const LOC_SEA_LEVEL: u32 = 10_000_000;
 
 macro_rules! obsolete {
     ($RR:ident) => {
@@ -228,6 +230,41 @@ fn write_svcb<W: Write>(
             SvcParam::Ohttp | SvcParam::Pvd => write_svc_param_key(w, param.key())?,
             _ => return kind::FORMAT.into(),
         }
+    }
+    Ok(())
+}
+
+pub fn write_generic<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
+    write!(w, "\\# {}", bytes.len())?;
+    if !bytes.is_empty() {
+        w.write_char(' ')?;
+        write_hex(w, bytes)?;
+    }
+    Ok(())
+}
+
+fn write_loc_angle<W: Write>(w: &mut W, angle: u32, positive: char, negative: char) -> Result<()> {
+    let (mut v, hemisphere) = match angle.checked_sub(LOC_ZERO_ANGLE) {
+        Some(v) => (v, positive),
+        None => (LOC_ZERO_ANGLE - angle, negative),
+    };
+    let thousandths = v % 1000;
+    v /= 1000;
+    let seconds = v % 60;
+    v /= 60;
+    let minutes = v % 60;
+    v /= 60;
+    write!(w, "{v} {minutes} {seconds}.{thousandths:03} {hemisphere}")?;
+    Ok(())
+}
+
+fn write_loc_precision<W: Write>(w: &mut W, precision: u8) -> Result<()> {
+    let base = u64::from(precision >> 4);
+    let exponent = u32::from(precision & 0x0f);
+    if exponent > 1 {
+        write!(w, "{}m", base * 10u64.pow(exponent - 2))?;
+    } else {
+        write!(w, "0.{:02}m", base * 10u64.pow(exponent))?;
     }
     Ok(())
 }
@@ -475,6 +512,24 @@ impl<W: Write> RDataFormatter<W, data::Dname> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Dname) -> Result<()> {
         write!(w, "{}", d.target)?;
         Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Loc> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Loc) -> Result<()> {
+        write_loc_angle(w, d.latitude, 'N', 'S')?;
+        w.write_char(' ')?;
+        write_loc_angle(w, d.longitude, 'E', 'W')?;
+        let (sign, altitude) = match d.altitude.checked_sub(LOC_SEA_LEVEL) {
+            Some(above) => ("", above),
+            None => ("-", LOC_SEA_LEVEL - d.altitude),
+        };
+        write!(w, " {sign}{}.{:02}m ", altitude / 100, altitude % 100)?;
+        write_loc_precision(w, d.size)?;
+        w.write_char(' ')?;
+        write_loc_precision(w, d.horizontal_precision)?;
+        w.write_char(' ')?;
+        write_loc_precision(w, d.vertical_precision)
     }
 }
 
@@ -1347,5 +1402,64 @@ mod tests {
             target: name("target.example."),
         };
         assert_eq!(fmt(&dname), "target.example.");
+    }
+
+    // Exercises LOC, printed as dig does: the latitude and the longitude in
+    // degrees, minutes and seconds, the altitude in meters, and the size and
+    // the precisions in meters. Simulates places in every hemisphere, below
+    // and above the sea, and the bounds of every field.
+    #[test]
+    fn loc_prints_like_dig() {
+        let cases = [
+            // north and west, below the sea, the precisions of whole meters
+            (
+                (2299987176, 1891577364, 9997500),
+                (0x12, 0x35, 0x13),
+                "42 21 43.528 N 71 5 6.284 W -25.00m 1m 3000m 10m",
+            ),
+            // south and east, below the sea, the precisions below one meter
+            (
+                (2025598136, 2691857648, 9998950),
+                (0x11, 0x10, 0x00),
+                "33 51 25.512 S 151 12 54.000 E -10.50m 0.10m 0.01m 0.00m",
+            ),
+            // less than a meter below the sea
+            (
+                (0x8000_0000, 0x8000_0000, 9_999_950),
+                (0x00, 0x00, 0x00),
+                "0 0 0.000 N 0 0 0.000 E -0.50m 0.00m 0.00m 0.00m",
+            ),
+            // the equator, the prime meridian and the sea level, which are
+            // north, east and above the sea
+            (
+                (0x8000_0000, 0x8000_0000, 10_000_000),
+                (0x00, 0x00, 0x00),
+                "0 0 0.000 N 0 0 0.000 E 0.00m 0.00m 0.00m 0.00m",
+            ),
+            // the poles, the antimeridian, the lowest and highest altitudes,
+            // and the largest precision
+            (
+                (1823483648, 1499483648, 0),
+                (0x99, 0x99, 0x99),
+                "90 0 0.000 S 180 0 0.000 W -100000.00m 90000000m 90000000m 90000000m",
+            ),
+            (
+                (2471483648, 2795483648, u32::MAX),
+                (0x12, 0x12, 0x12),
+                "90 0 0.000 N 180 0 0.000 E 42849672.95m 1m 1m 1m",
+            ),
+        ];
+        for ((latitude, longitude, altitude), (size, hp, vp), printed) in cases {
+            // format a record of the case and compare with dig
+            let loc = data::Loc {
+                size,
+                horizontal_precision: hp,
+                vertical_precision: vp,
+                latitude,
+                longitude,
+                altitude,
+            };
+            assert_eq!(fmt(&loc), printed);
+        }
     }
 }
