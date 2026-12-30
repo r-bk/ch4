@@ -137,6 +137,7 @@ impl<'a> Format<'a> {
             Type::SMIMEA => Self::short_rrset::<data::Smimea>(msg),
             Type::HIP => Self::short_rrset::<data::Hip>(msg),
             Type::URI => Self::short_rrset::<data::Uri>(msg),
+            Type::NSAP => Self::short_rrset::<data::Nsap>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

@@ -679,6 +679,16 @@ impl<W: Write> RDataFormatter<W, data::Uri> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Nsap> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Nsap) -> Result<()> {
+        w.write_str("0x")?;
+        for b in &d.address {
+            write!(w, "{b:02x}")?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1957,5 +1967,25 @@ mod tests {
             };
             assert_eq!(fmt(&uri), printed);
         }
+    }
+
+    // Exercises NSAP, printed as dig does: 0x and the address in lowercase
+    // hex, not split. Simulates an example of RFC 1706 section 7, and an
+    // address longer than the 56 digits after which hex is split elsewhere.
+    #[test]
+    fn nsap_prints_like_dig() {
+        // format the example and compare with dig
+        let nsap = data::Nsap {
+            address:
+                b"\x47\x00\x05\x80\x00\x5a\x00\x00\x00\x00\x01\xe1\x33\xff\xff\xff\x00\x01\x62\x00"
+                    .to_vec(),
+        };
+        assert_eq!(fmt(&nsap), "0x47000580005a0000000001e133ffffff00016200");
+
+        // format an address of 30 octets and compare with dig
+        let nsap = data::Nsap {
+            address: vec![0xab; 30],
+        };
+        assert_eq!(fmt(&nsap), format!("0x{}", "ab".repeat(30)));
     }
 }
