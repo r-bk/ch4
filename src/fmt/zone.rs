@@ -382,6 +382,10 @@ impl<'a, 'b> Output<'a, 'b> {
                     let openpgpkey = mr.record_data::<Openpgpkey>(rec_header.marker())?;
                     RDataFmt::fmt(&mut output, &openpgpkey)?;
                 }
+                Type::SMIMEA => {
+                    let smimea = mr.record_data::<Smimea>(rec_header.marker())?;
+                    RDataFmt::fmt(&mut output, &smimea)?;
+                }
                 _ => {
                     let bytes = mr.record_data_bytes(rec_header.marker())?;
                     write!(&mut output, "{}", self.format_rfc_3597(bytes)?)?;
