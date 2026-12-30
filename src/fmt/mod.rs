@@ -185,3 +185,58 @@ impl<'a> Format<'a> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    // Builds the response to a query for example. AAAA of class class, with
+    // one AAAA record of that class.
+    fn aaaa_response(class: &[u8; 2]) -> Vec<u8> {
+        let mut msg = Vec::new();
+        // header: id 0, response with rd and ra, one question, one answer
+        msg.extend_from_slice(b"\x00\x00\x81\x80\x00\x01\x00\x01\x00\x00\x00\x00");
+        // question: example. AAAA of class class
+        msg.extend_from_slice(b"\x07example\x00\x00\x1c");
+        msg.extend_from_slice(class);
+        // answer: a pointer to example., AAAA of class class, TTL 300,
+        // 2001:db8::1
+        msg.extend_from_slice(b"\xc0\x0c\x00\x1c");
+        msg.extend_from_slice(class);
+        msg.extend_from_slice(b"\x00\x00\x01\x2c\x00\x10");
+        msg.extend_from_slice(b"\x20\x01\x0d\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01");
+        msg
+    }
+
+    // Exercises +short on a type whose data dig reads in class IN alone,
+    // which ch4 prints in the generic form in another class, and rsdns reads
+    // in class IN alone, so that +short fails on it in another class, after
+    // it checks the response code. Simulates the responses to queries for
+    // AAAA records of the classes IN and CH, and a refused query of class CH.
+    #[test]
+    fn short_fails_on_class_in_type_of_other_class() {
+        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        args.qtype = Some(Type::AAAA);
+        let format = Format::new(&args);
+
+        // the AAAA record of class IN prints
+        assert!(format.short(&aaaa_response(b"\x00\x01")).is_ok());
+
+        // the AAAA record of class CH fails
+        let err = format.short(&aaaa_response(b"\x00\x03")).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("class is not supported")
+        );
+
+        // the refusal of a query of class CH fails on its response code
+        let mut refused = aaaa_response(b"\x00\x03");
+        refused[3] = 0x85;
+        let err = format.short(&refused).err();
+        assert_eq!(
+            err.map(|e| e.to_string()).as_deref(),
+            Some("bad response code: REFUSED")
+        );
+    }
+}
