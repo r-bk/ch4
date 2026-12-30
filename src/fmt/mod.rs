@@ -130,6 +130,7 @@ impl<'a> Format<'a> {
             Type::GPOS => Self::short_rrset::<data::Gpos>(msg),
             Type::RESINFO => Self::short_rrset::<data::Resinfo>(msg),
             Type::CERT => Self::short_rrset::<data::Cert>(msg),
+            Type::KEY => Self::short_rrset::<data::Key>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }

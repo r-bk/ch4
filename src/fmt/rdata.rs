@@ -600,6 +600,17 @@ impl<W: Write> RDataFormatter<W, data::Cert> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Key> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Key) -> Result<()> {
+        write!(w, "{} {} {}", d.flags, d.protocol, d.algorithm)?;
+        if !d.public_key.is_empty() {
+            w.write_char(' ')?;
+            write_base64(w, &d.public_key)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1665,5 +1676,38 @@ mod tests {
         // format a certificate longer than one split and compare with dig
         let printed = format!("PGP 12345 ED25519 {} AAAA", "A".repeat(56));
         assert_eq!(fmt(&cert(3, 15, &[0; 45])), printed);
+    }
+
+    // Exercises KEY, printed as dig does: the flags, the protocol and the
+    // algorithm as numbers, and the key in base64 with a space after every
+    // 56 characters, when the record holds one. Simulates a key of SIG(0),
+    // and records with the "no key" flags with and without a key.
+    #[test]
+    fn key_prints_like_dig() {
+        let cases: [(u16, &[u8], &str); 4] = [
+            // a key of SIG(0), longer than one split
+            (
+                512,
+                &[0; 45],
+                "512 3 13 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA AAAA",
+            ),
+            // the "no key" flags, both bits of 0xc000
+            (0xc000, b"", "49152 3 13"),
+            // the "no key" flags with a key, which dig 9.20 refuses and BIND
+            // prints on its main branch
+            (0xc100, b"\x01\x02\x03", "49408 3 13 AQID"),
+            // one bit of 0xc000 is not "no key"
+            (0x4000, b"\x01\x02\x03", "16384 3 13 AQID"),
+        ];
+        for (flags, public_key, printed) in cases {
+            // format a record of the case and compare with dig
+            let key = data::Key {
+                flags: flags.into(),
+                protocol: 3,
+                algorithm: 13.into(),
+                public_key: public_key.to_vec(),
+            };
+            assert_eq!(fmt(&key), printed);
+        }
     }
 }
