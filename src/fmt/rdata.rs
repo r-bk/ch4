@@ -450,6 +450,20 @@ impl<W: Write> RDataFormatter<W, data::Rp> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::Afsdb> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Afsdb) -> Result<()> {
+        write!(w, "{} {}", d.subtype, d.hostname)?;
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Kx> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Kx) -> Result<()> {
+        write!(w, "{} {}", d.preference, d.exchanger)?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1262,5 +1276,38 @@ mod tests {
             };
             assert_eq!(fmt(&rp), printed);
         }
+    }
+
+    // Exercises AFSDB, printed as dig does: the subtype and the host name.
+    // Simulates an AFS database server and the largest subtype with the root
+    // name.
+    #[test]
+    fn afsdb_prints_like_dig() {
+        let cases = [
+            // an AFS version 3 volume location server
+            (1, "afs.example.", "1 afs.example."),
+            // the largest subtype and the root name
+            (65535, ".", "65535 ."),
+        ];
+        for (subtype, hostname, printed) in cases {
+            // format a record of the case and compare with dig
+            let afsdb = data::Afsdb {
+                subtype,
+                hostname: name(hostname),
+            };
+            assert_eq!(fmt(&afsdb), printed);
+        }
+    }
+
+    // Exercises KX, printed as dig does: the preference and the key
+    // exchanger. Simulates a key exchanger of the largest preference.
+    #[test]
+    fn kx_prints_like_dig() {
+        // format a record and compare with dig
+        let kx = data::Kx {
+            preference: 65535,
+            exchanger: name("kx.example."),
+        };
+        assert_eq!(fmt(&kx), "65535 kx.example.");
     }
 }
