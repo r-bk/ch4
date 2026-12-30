@@ -325,6 +325,16 @@ fn write_ilnp64<W: Write>(w: &mut W, preference: u16, v: u64) -> Result<()> {
     Ok(())
 }
 
+fn write_eui<W: Write>(w: &mut W, address: &[u8]) -> Result<()> {
+    for (i, b) in address.iter().enumerate() {
+        if i > 0 {
+            w.write_char('-')?;
+        }
+        write!(w, "{b:02x}")?;
+    }
+    Ok(())
+}
+
 pub trait RDataFormatter<W: Write, D: data::RData> {
     fn fmt(w: &mut W, d: &D) -> Result<()>;
 }
@@ -794,6 +804,18 @@ impl<W: Write> RDataFormatter<W, data::Lp> for RDataFmt {
     fn fmt(w: &mut W, d: &data::Lp) -> Result<()> {
         write!(w, "{} {}", d.preference, d.fqdn)?;
         Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Eui48> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Eui48) -> Result<()> {
+        write_eui(w, &d.address)
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Eui64> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Eui64) -> Result<()> {
+        write_eui(w, &d.address)
     }
 }
 
@@ -2300,5 +2322,21 @@ mod tests {
             fqdn: name("l64-subnet1.example.com."),
         };
         assert_eq!(fmt(&lp), "10 l64-subnet1.example.com.");
+    }
+
+    // Exercises EUI48 and EUI64, printed as dig does: the octets in
+    // lowercase hex joined by -. Simulates the examples of RFC 7043.
+    #[test]
+    fn eui_prints_like_dig() {
+        // format an EUI48 record and compare with dig
+        let eui48 = data::Eui48 {
+            address: [0x00, 0x00, 0x5e, 0x00, 0x53, 0x2a],
+        };
+        assert_eq!(fmt(&eui48), "00-00-5e-00-53-2a");
+        // format an EUI64 record and compare with dig
+        let eui64 = data::Eui64 {
+            address: [0x00, 0x00, 0x5e, 0xef, 0x10, 0x00, 0x00, 0x2a],
+        };
+        assert_eq!(fmt(&eui64), "00-00-5e-ef-10-00-00-2a");
     }
 }
