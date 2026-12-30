@@ -131,6 +131,7 @@ impl<'a> Format<'a> {
             Type::RESINFO => Self::short_rrset::<data::Resinfo>(msg),
             Type::CERT => Self::short_rrset::<data::Cert>(msg),
             Type::KEY => Self::short_rrset::<data::Key>(msg),
+            Type::IPSECKEY => Self::short_rrset::<data::Ipseckey>(msg),
             t if t.is_meta_type() => kind::INVALID_QTYPE.into(),
             _ => kind::UNSUPPORTED_QTYPE.into(),
         }
