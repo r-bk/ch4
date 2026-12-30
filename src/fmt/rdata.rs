@@ -980,6 +980,43 @@ impl<W: Write> RDataFormatter<W, data::Rkey> for RDataFmt {
     }
 }
 
+impl<W: Write> RDataFormatter<W, data::A6> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::A6) -> Result<()> {
+        write!(w, "{} ", d.prefix_len)?;
+        if d.prefix_len != 128 {
+            write!(w, "{}", d.address_suffix)?;
+        }
+        if let Some(prefix_name) = &d.prefix_name {
+            write!(w, " {prefix_name}")?;
+        }
+        Ok(())
+    }
+}
+
+impl<W: Write> RDataFormatter<W, data::Amtrelay> for RDataFmt {
+    fn fmt(w: &mut W, d: &data::Amtrelay) -> Result<()> {
+        let discovery_optional = u8::from(d.discovery_optional);
+        if let data::AmtrelayRelay::Unknown(relay_type, relay) = &d.relay {
+            let octet = (discovery_optional << 7) | relay_type;
+            return write_generic(w, &[&[d.precedence, octet], relay.as_slice()].concat());
+        }
+        write!(
+            w,
+            "{} {discovery_optional} {} ",
+            d.precedence,
+            d.relay.relay_type()
+        )?;
+        match &d.relay {
+            data::AmtrelayRelay::None => w.write_char('.')?,
+            data::AmtrelayRelay::Ipv4(address) => write!(w, "{address}")?,
+            data::AmtrelayRelay::Ipv6(address) => write!(w, "{address}")?,
+            data::AmtrelayRelay::Name(name) => write!(w, "{name}")?,
+            _ => return kind::FORMAT.into(),
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2868,6 +2905,92 @@ mod tests {
                 public_key,
             };
             assert_eq!(fmt(&rkey), printed);
+        }
+    }
+
+    // Exercises A6, printed as dig does: the prefix length, the address
+    // suffix unless the prefix length is 128, and the prefix name unless the
+    // prefix length is 0. With prefix length 128, two spaces stand between
+    // the prefix length and the name. Simulates the examples of RFC 2874
+    // section 5.1.1, a prefix length of 64, and a prefix length of 128.
+    #[test]
+    fn a6_prints_like_dig() {
+        let cases = [
+            (
+                64,
+                "::1:2:3:4",
+                Some("prefix.example."),
+                "64 ::1:2:3:4 prefix.example.",
+            ),
+            (
+                28,
+                "0:1:ca00::",
+                Some("C.NET.ALPHA-TLA.ORG."),
+                "28 0:1:ca00:: C.NET.ALPHA-TLA.ORG.",
+            ),
+            (0, "2345:c0::", None, "0 2345:c0::"),
+            (128, "::", Some("prefix.example."), "128  prefix.example."),
+        ];
+        for (prefix_len, address_suffix, prefix_name, printed) in cases {
+            // format a record of the case and compare with dig
+            let a6 = data::A6 {
+                prefix_len,
+                address_suffix: address_suffix.parse().unwrap(),
+                prefix_name: prefix_name.map(name),
+            };
+            assert_eq!(fmt(&a6), printed);
+        }
+    }
+
+    // Exercises AMTRELAY, printed as dig does: the precedence, the discovery
+    // optional bit, the relay type and the relay, which is . when there is
+    // none. A relay type that RFC 8777 does not define prints the whole
+    // record in the generic form of RFC 3597. Simulates relays of every type
+    // that RFC 8777 defines, one of them an example of its section 4.3.2,
+    // and relays of an undefined type.
+    #[test]
+    fn amtrelay_prints_like_dig() {
+        let cases = [
+            (0, false, data::AmtrelayRelay::None, "0 0 0 ."),
+            (
+                10,
+                false,
+                data::AmtrelayRelay::Ipv4("203.0.113.15".parse().unwrap()),
+                "10 0 1 203.0.113.15",
+            ),
+            (
+                10,
+                true,
+                data::AmtrelayRelay::Ipv6("2001:db8::15".parse().unwrap()),
+                "10 1 2 2001:db8::15",
+            ),
+            (
+                128,
+                true,
+                data::AmtrelayRelay::Name(name("amtrelays.example.com.")),
+                "128 1 3 amtrelays.example.com.",
+            ),
+            (
+                10,
+                true,
+                data::AmtrelayRelay::Unknown(4, vec![1, 2]),
+                "\\# 4 0A840102",
+            ),
+            (
+                10,
+                false,
+                data::AmtrelayRelay::Unknown(127, vec![]),
+                "\\# 2 0A7F",
+            ),
+        ];
+        for (precedence, discovery_optional, relay, printed) in cases {
+            // format a record of the case and compare with dig
+            let amtrelay = data::Amtrelay {
+                precedence,
+                discovery_optional,
+                relay,
+            };
+            assert_eq!(fmt(&amtrelay), printed);
         }
     }
 }
