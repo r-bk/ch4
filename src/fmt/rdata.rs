@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use rsdns::{
     names::Name,
     records::{
-        Type,
+        Class, Type,
         data::{self, SvcParam, SvcParamKey},
     },
 };
@@ -239,6 +239,13 @@ fn write_svcb<W: Write>(
         }
     }
     Ok(())
+}
+
+pub fn is_printed_in(rtype: Type, rclass: Class) -> bool {
+    match rtype {
+        Type::A => rclass == Class::IN || rclass == Class::HS,
+        _ => rtype.is_read_in(rclass),
+    }
 }
 
 pub fn write_generic<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {

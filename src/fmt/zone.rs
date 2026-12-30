@@ -1,7 +1,7 @@
 use crate::{
     args::Args,
     errors::{Result, kind},
-    fmt::rdata::{RDataFmt, RDataFormatter, write_generic},
+    fmt::rdata::{RDataFmt, RDataFormatter, is_printed_in, write_generic},
 };
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
@@ -224,6 +224,15 @@ impl<'a, 'b> Output<'a, 'b> {
                 qc_width = self.sizes.rclass,
                 qt_width = self.sizes.rtype,
             )?;
+
+            if !self.args.format.is_rfc3597()
+                && !is_printed_in(rec_header.rtype(), rec_header.rclass())
+            {
+                let bytes = mr.record_data_bytes(rec_header.marker())?;
+                write_generic(&mut output, bytes)?;
+                writeln!(&mut output)?;
+                continue;
+            }
 
             let rtype = if self.args.format.is_rfc3597() {
                 Type::ANY // use a type that forces RFC 3597 below
@@ -743,6 +752,52 @@ mod tests {
             records.ends_with("LOC    \\# 16 011216138A8C5C407B8B2A2400989680\n"),
             "{records}"
         );
+    }
+
+    // Exercises records of a type whose data dig reads in class IN alone,
+    // which dig prints in the generic form in any other class, and A, which
+    // ch4 prints in the classes IN and HS alone. Simulates A and AAAA records
+    // of the classes IN, CH and HS, and an A record of class CH that holds a
+    // compressed name and a Chaosnet address in 4 bytes, which ch4 prints in
+    // the generic form while dig prints the name and the address.
+    #[test]
+    fn class_in_types_print_generic_in_other_classes() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        let a: &[u8] = b"\xc0\x00\x02\x01";
+        let ch_a: &[u8] = b"\xc0\x0c\x04\xd2";
+        let aaaa: &[u8] = b"\x20\x01\x0d\xb8\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01";
+        let generic_aaaa = "\\# 16 20010DB8000000000000000000000001";
+        let cases = [
+            (1, 1, a, "192.0.2.1"),
+            (1, 4, a, "192.0.2.1"),
+            (1, 3, ch_a, "\\# 4 C00C04D2"),
+            (28, 1, aaaa, "2001:db8::1"),
+            (28, 3, aaaa, generic_aaaa),
+            (28, 4, aaaa, generic_aaaa),
+        ];
+        for (rtype, rclass, data, printed) in cases {
+            // a response to example. A with a record of type rtype and class
+            // rclass that holds data, in place of the A record
+            let mut msg = response(PLAIN, PLAIN);
+            msg.truncate(msg.len() - 14);
+            msg.extend_from_slice(&u16::to_be_bytes(rtype));
+            msg.extend_from_slice(&u16::to_be_bytes(rclass));
+            msg.extend_from_slice(b"\x00\x00\x01\x2c\x00");
+            msg.push(data.len() as u8);
+            msg.extend_from_slice(data);
+
+            // the record prints its data, or its data in the generic form
+            let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+            let mut mr = MessageReader::new(&msg).expect("failed to read the message");
+            let header = mr.header().expect("failed to read the header");
+            output
+                .format_question(&mut mr)
+                .expect("failed to format the question");
+            let records = output
+                .format_records(&mut mr, &header)
+                .expect("failed to format the records");
+            assert!(records.ends_with(&format!(" {printed}\n")), "{records}");
+        }
     }
 
     // Exercises the names of the classes, which ch4 prints as dig does:
