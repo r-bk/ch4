@@ -46,6 +46,20 @@ of *rsdns* in a concise manner, and it prints responses as *dig* does.
 - [Options](docs/OPTIONS.md): every option of ch4, with the RFC that it follows
 
 
+## Quick start
+
+```shell
+ch4 example.com                        # the A records, from the nameserver of the OS
+ch4 @1.1.1.1 +short MX isc.org         # the MX records from 1.1.1.1, data alone
+ch4 @ns1.isc.org +norec SOA isc.org    # the SOA record from an authoritative server
+ch4 +dnssec +tcp DNSKEY isc.org        # the keys and their signatures, over TCP
+ch4 @ns1.isc.org version.bind TXT CH   # a query of class CH
+ch4 @9.9.9.9 +nsid example.com         # the identifier of the server, too
+ch4 --save isc.json isc.org            # save the response to a file
+ch4 --read isc.json +rust              # print it again as a Rust array
+```
+
+
 ## Examples
 
 The nameserver is given with the `@` prefix, by address or by name.
