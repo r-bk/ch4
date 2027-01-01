@@ -24,6 +24,7 @@ module errors {
         error JSON_SYNTAX num=1 display="the file is not valid JSON"
         error JSON_DATA num=2 display="the file holds unexpected JSON data"
         error JSON_EOF num=3 display="the file ends before its JSON does"
+        error JSON_BASE64 num=4 display="the file holds a message that is not base64"
     }
     category Windows num=4 {
         error GET_ADAPTERS_ADDRESSES num=1 display="GetAdaptersAddresses failed"
