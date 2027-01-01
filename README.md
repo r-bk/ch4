@@ -31,6 +31,7 @@ by *rsdns* via the same set of features `net-tokio`, `net-smol` and `net-std`.
 ## Documentation
 
 - [Installation](docs/INSTALL.md): how to build and install ch4 with cargo
+- [Options](docs/OPTIONS.md): every option of ch4, with the RFC that it follows
 
 
 ## Examples
@@ -74,157 +75,7 @@ ch4 @1.1.1.1 +short MX isc.org
 ```
 
 When no nameserver is given, ch4 queries the first nameserver of the
-operating system.
-
-
-## Options
-
-*ch4's* options follow the features exposed by *rsdns*.
-The detailed list of options is shown via `--help` flag.
-
-```shell
-ch4 --help
-```
-```text
-DNS Client
-
-Usage: ch4 [OPTIONS] [POSITIONAL]...
-
-Arguments:
-  [POSITIONAL]...
-          Positional arguments ...
-          
-          Positional arguments may be specified without any particular order.
-          Arguments specified later take precedence.
-          Arguments that are not recognized as special are treated as names
-          to be queried.
-          
-          
-          @<nameserver> - specifies the nameserver, by IP address or by name.
-                          A name is resolved by the resolver of the OS, and
-                          the first of its addresses is used.
-                          If not specified, the first nameserver from OS
-                          configuration is used.
-          
-          <qtype>       - query type (A, AAAA, NS ...).
-                          An argument matching any of the supported query types
-                          is considered as query type. Trailing dot can be
-                          used to disambiguate a query name (A.).
-          
-          <qclass>      - query class (IN, CH, HS ...). IN is used by default.
-                          An argument matching IN, CH, CHAOS, HS, HESIOD, NONE,
-                          RESERVED0 or CLASS<n> is considered as query class.
-                          ANY is considered as query type.
-                          Trailing dot can be used to disambiguate a query
-                          name (CH.).
-          
-          +udp          - sets the Udp protocol strategy. UDP is used by default.
-                          Truncated responses are retried using TCP.
-          
-          +tcp          - sets the Tcp protocol strategy.
-                          Only TCP is used for all queries.
-          
-          +notcp        - sets NoTcp protocol strategy. Only UDP is used.
-                          Truncated queries are returned as is, without retry.
-          
-          +[no]rec      - enables (disables) recursive query.
-                          Queries are recursive by default.
-          
-          +[no]adflag   - sets (clears) the AD flag in the query.
-                          The flag is set by default.
-          
-          +[no]cdflag   - sets (clears) the CD flag in the query.
-                          The flag is clear by default.
-          
-          +[no]dnssec   - sets (clears) the DO flag in the query, which asks
-                          for the DNSSEC records of the answer.
-                          Enables EDNS. The flag is clear by default.
-          
-          +[no]coflag   - sets (clears) the CO flag in the query, which asks
-                          a server with compact denial for NXDOMAIN rather
-                          than NOERROR when +dnssec is set.
-                          Takes no effect without EDNS.
-                          The flag is clear by default.
-          
-          +[no]short    - enables (disables) short output.
-                          When enabled, only record data is printed,
-                          one record on a line.
-          
-          +bufsize=#    - sets the EDNS0 max udp payload size [512, 65535].
-                          [default: 1232]
-          
-          +[no]edns[=#] - enables/disables EDNS0.
-                          Optionally, sets the EDNS version [0, 255].
-                          By default, EDNS is enabled with version 0.
-          
-          +[no]nsid     - asks (does not ask) the server for its identifier
-                          with the NSID option. Enables EDNS.
-          
-          +[no]subnet=addr[/#]
-                        - sends (does not send) the edns-client-subnet option
-                          with the address and the source prefix length, which
-                          is the length of the address by default. 0 stands
-                          for 0.0.0.0/0. Enables EDNS.
-          
-          +[no]expire   - asks (does not ask) the server for the expire timer
-                          of the zone with the EXPIRE option.
-          
-          +[no]keepalive
-                        - asks (does not ask) the server how long it keeps an
-                          idle TCP connection open, with the edns-tcp-keepalive
-                          option. Needs +tcp.
-          
-          +[no]cookie   - sends and checks (does not send) DNS cookies.
-                          Enables EDNS. Cookies are sent by default.
-          
-          +ednsopt=#[:hex]
-                        - sends the EDNS option of the code, with the data in
-                          hex, empty by default. May be repeated.
-          
-          +noednsopt    - sends none of the options of +ednsopt.
-          
-          +[no]rust     - enables (disables) rust output.
-                          When enabled, prints the response as a Rust array.
-          
-          +[no]gen      - forces generic output (RFC 3597 s. 5) on all record
-                          types. By default, only unknown record types are
-                          formatted this way.
-
-Options:
-  -p, --port <PORT>
-          [default: 53]
-
-  -l, --query-lifetime <QUERY_LIFETIME>
-          query lifetime (in msec).
-          
-          [default: 10000]
-
-  -t, --query-timeout <QUERY_TIMEOUT>
-          query timeout (in msec). Use 0 to disable.
-          
-          [default: 2000]
-
-      --info
-          Prints build information
-
-      --list-nameservers
-          Lists system nameservers
-
-  -s, --save <SAVE_PATH>
-          save responses to file
-
-  -r, --read <READ_PATH>
-          read responses from file
-
-  -h, --help
-          Print help (see a summary with '-h')
-
-  -V, --version
-          Print version
-
-```
-
-The list of operating system configured nameservers is shown via the `--list-nameservers` flag.
+operating system. `--list-nameservers` lists them.
 
 ```shell
 ch4 --list-nameservers
@@ -235,7 +86,7 @@ ch4 --list-nameservers
 8.26.56.26
 ```
 
-Build information is shown via `--info` flag.
+`--info` prints how ch4 was built.
 
 ```shell
 ch4 --info
@@ -257,6 +108,7 @@ build os version:    Linux (Ubuntu 26.04)
 build cpu vendor:    AuthenticAMD
 build cpu brand:     AMD EPYC 9V45 96-Core Processor
 ```
+
 
 ## Changelog
 
