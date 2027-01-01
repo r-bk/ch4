@@ -2,10 +2,10 @@ use crate::errors::Result;
 use clap::Parser;
 use rsdns::{
     clients::{ClientConfig, EDns, ProtocolStrategy, Recursion},
-    records::{Class, EdnsOption, EdnsOptionCode, Type},
+    records::{Class, EdnsOption, EdnsOptionCode, Type, options::ClientSubnet},
 };
 use std::{
-    net::{SocketAddr, ToSocketAddrs},
+    net::{IpAddr, SocketAddr, ToSocketAddrs},
     process::exit,
     str::FromStr,
     time::Duration,
@@ -150,6 +150,12 @@ pub struct Args {
     /// +[no]nsid     - asks (does not ask) the server for its identifier
     ///                 with the NSID option. Enables EDNS.
     ///
+    /// +[no]subnet=addr[/#]
+    ///               - sends (does not send) the edns-client-subnet option
+    ///                 with the address and the source prefix length, which
+    ///                 is the length of the address by default. 0 stands
+    ///                 for 0.0.0.0/0. Enables EDNS.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -267,6 +273,7 @@ impl Args {
         let mut edns_version: u8 = 0;
         let mut edns_udp_payload_size: u16 = 4096;
         let mut nsid = false;
+        let mut subnet = None;
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -310,6 +317,15 @@ impl Args {
                     edns_enabled = true
                 }
                 "+nonsid" => nsid = false,
+                s if let Some(value) = s.strip_prefix("+subnet=") => {
+                    let Some(data) = subnet_data(value) else {
+                        eprintln!("bad option: {s}");
+                        exit(1);
+                    };
+                    subnet = Some(data);
+                    edns_enabled = true
+                }
+                "+nosubnet" => subnet = None,
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -356,7 +372,7 @@ impl Args {
             exit(1);
         };
 
-        let edns_enabled = edns_enabled || dnssec_ok;
+        let edns_enabled = edns_enabled || dnssec_ok || subnet.is_some();
         let edns = if edns_enabled {
             EDns::On {
                 version: edns_version,
@@ -367,11 +383,19 @@ impl Args {
         };
 
         let mut options = Vec::new();
-        if edns_enabled && nsid {
-            options.push(EdnsOption {
-                code: EdnsOptionCode::NSID,
-                data: &[],
-            });
+        if edns_enabled {
+            if nsid {
+                options.push(EdnsOption {
+                    code: EdnsOptionCode::NSID,
+                    data: &[],
+                });
+            }
+            if let Some(ref data) = subnet {
+                options.push(EdnsOption {
+                    code: EdnsOptionCode::EDNS_CLIENT_SUBNET,
+                    data,
+                });
+            }
         }
 
         #[allow(unused_mut)]
@@ -420,6 +444,27 @@ fn parse_class(s: &str) -> Option<Class> {
             value.parse::<u16>().ok().map(Class::from)
         }
     }
+}
+
+fn subnet_data(value: &str) -> Option<Vec<u8>> {
+    let (address, prefix) = match value.split_once('/') {
+        Some((address, prefix)) => (address, Some(prefix)),
+        None if value == "0" => (value, Some(value)),
+        None => (value, None),
+    };
+    let address: IpAddr = match address.parse() {
+        Ok(address) => address,
+        Err(_) if prefix.is_some() => {
+            (1..=3).find_map(|n| format!("{address}{}", ".0".repeat(n)).parse().ok())?
+        }
+        Err(_) => return None,
+    };
+    let prefix = match prefix {
+        Some(prefix) => prefix.parse().ok()?,
+        None if address.is_ipv4() => 32,
+        None => 128,
+    };
+    ClientSubnet::query_data(address, prefix).ok()
 }
 
 fn get_param_val<T: FromStr>(s: &str) -> T {
@@ -674,5 +719,64 @@ mod tests {
         let conf = config(&["+nsid", "+noedns"]);
         assert_eq!(conf.edns(), EDns::Off);
         assert_eq!(options(&["+nsid", "+noedns"]), []);
+    }
+
+    // Exercises the edns-client-subnet option of the query, which ch4 sends as
+    // dig does: on request only, with the address cut to the source prefix,
+    // the full length of the address by default, a short IPv4 address with a
+    // prefix length filled with zeros, 0 for 0.0.0.0/0, and with +subnet
+    // enabling EDNS and keeping it on after a later +noedns. Simulates command
+    // lines with an IPv4 /24, a whole IPv6 address, short IPv4 addresses, the
+    // 0 of a client that keeps its address private, +nosubnet, +noedns before
+    // and after the option, and values that are not a subnet.
+    #[test]
+    fn subnet_follows_dig() {
+        let ecs = |data: &[u8]| vec![(EdnsOptionCode::EDNS_CLIENT_SUBNET, data.to_vec())];
+
+        // the family, the source prefix length, a scope of 0 and the address
+        // cut to the prefix
+        let expected = ecs(b"\x00\x01\x18\x00\xc0\x00\x02");
+        assert_eq!(options(&["+subnet=192.0.2.1/24"]), expected);
+
+        // an address without a prefix length is sent whole
+        let mut data = b"\x00\x02\x80\x00".to_vec();
+        data.extend_from_slice(
+            &"2001:db8::1"
+                .parse::<std::net::Ipv6Addr>()
+                .unwrap()
+                .octets(),
+        );
+        assert_eq!(options(&["+subnet=2001:db8::1"]), ecs(&data));
+
+        // a short IPv4 address with a prefix length ends in zeros
+        assert_eq!(options(&["+subnet=192.0.2/24"]), expected);
+        let expected = ecs(b"\x00\x01\x08\x00\x0a");
+        assert_eq!(options(&["+subnet=10/8"]), expected);
+
+        // 0 is the IPv4 family with a source prefix length of 0, as is 0/0
+        for value in ["+subnet=0", "+subnet=0/0"] {
+            assert_eq!(options(&[value]), ecs(b"\x00\x01\x00\x00"), "{value}");
+        }
+
+        // +nosubnet sends no option
+        assert_eq!(options(&["+subnet=0", "+nosubnet"]), []);
+
+        // the option keeps EDNS on whatever the order of +noedns
+        for opts in [["+noedns", "+subnet=0"], ["+subnet=0", "+noedns"]] {
+            assert!(matches!(config(&opts).edns(), EDns::On { .. }));
+            assert_eq!(options(&opts), ecs(b"\x00\x01\x00\x00"));
+        }
+
+        // a prefix longer than the address, an address that is not one, and a
+        // prefix length that is missing or not a number are bad options
+        for value in [
+            "192.0.2.1/33",
+            "2001:db8::/129",
+            "192.0.2",
+            "192.0.2.1/",
+            "192.0.2.1/x",
+        ] {
+            assert_eq!(subnet_data(value), None, "{value}");
+        }
     }
 }
