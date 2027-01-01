@@ -190,6 +190,32 @@ Arguments:
                           Optionally, sets the EDNS version [0, 255].
                           By default, EDNS is enabled with version 0.
           
+          +[no]nsid     - asks (does not ask) the server for its identifier
+                          with the NSID option. Enables EDNS.
+          
+          +[no]subnet=addr[/#]
+                        - sends (does not send) the edns-client-subnet option
+                          with the address and the source prefix length, which
+                          is the length of the address by default. 0 stands
+                          for 0.0.0.0/0. Enables EDNS.
+          
+          +[no]expire   - asks (does not ask) the server for the expire timer
+                          of the zone with the EXPIRE option.
+          
+          +[no]keepalive
+                        - asks (does not ask) the server how long it keeps an
+                          idle TCP connection open, with the edns-tcp-keepalive
+                          option. Needs +tcp.
+          
+          +[no]cookie   - sends and checks (does not send) DNS cookies.
+                          Enables EDNS.
+          
+          +ednsopt=#[:hex]
+                        - sends the EDNS option of the code, with the data in
+                          hex, empty by default. May be repeated.
+          
+          +noednsopt    - sends none of the options of +ednsopt.
+          
           +[no]rust     - enables (disables) rust output.
                           When enabled, prints the response as a Rust array.
           
