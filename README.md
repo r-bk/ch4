@@ -40,74 +40,46 @@ See [rustrup.rs](https://rustup.rs) for installation of cargo and the Rust toolc
 
 ## Examples
 
-Nameserver address can be specified with the `@` prefix.
+The nameserver is given with the `@` prefix, by address or by name.
 
 ```shell
-$> ch4 @8.8.8.8 A docs.rs
+ch4 @ns1.isc.org isc.org
 ```
 ```text
-; <<>> ch4 0.16.0 git:d7236e0 <<>> @8.8.8.8 A docs.rs
-;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 31376
-;; flags: qr rd ra; QUERY: 1, ANSWER: 4, AUTHORITY: 0, ADDITIONAL: 1
+; <<>> ch4 0.27.0 git:9475b5abab <<>> @ns1.isc.org isc.org
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 21109
+;; flags: qr aa rd; QUERY: 1, ANSWER: 4, AUTHORITY: 0, ADDITIONAL: 1
 
 ;; OPT PSEUDOSECTION:
-; EDNS: version: 0, flags:; udp: 512
+; EDNS: version: 0, flags:; udp: 1232
+; COOKIE: 5474448f283d65f5010000006b381cde15c4f5bdec7d3171 (good)
 ;; QUESTION SECTION:
-;docs.rs.                      IN     A      
+;isc.org.                      IN     A      
 
 ;; ANSWER SECTION:
-docs.rs.                60     IN     A      13.226.2.120
-docs.rs.                60     IN     A      13.226.2.68
-docs.rs.                60     IN     A      13.226.2.78
-docs.rs.                60     IN     A      13.226.2.103
+isc.org.                300    IN     A      151.101.67.42
+isc.org.                300    IN     A      151.101.131.42
+isc.org.                300    IN     A      151.101.195.42
+isc.org.                300    IN     A      151.101.3.42
 
-;; Query time: 62.709564ms
-;; SERVER: 8.8.8.8:53
-;; WHEN: Fri, 1 Nov 2024 08:56:36 +0200
-;; MSG SIZE rcvd: 100
+;; Query time: 206.514565ms
+;; SERVER: 149.20.2.26:53
+;; WHEN: Fri, 1 Jan 2027 21:38:38 +0000
+;; MSG SIZE rcvd: 128
 ```
 
-When nameserver is not specified, it is auto-detected from the OS configuration.
+With `+short`, only the record data prints, one record on a line.
 
 ```shell
-$> ch4 crates.io ANY
+ch4 @1.1.1.1 +short MX isc.org
 ```
 ```text
-; <<>> ch4 0.16.0 git:d7236e0 <<>> crates.io ANY
-;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 53667
-;; flags: qr rd ra; QUERY: 1, ANSWER: 12, AUTHORITY: 0, ADDITIONAL: 6
-
-;; OPT PSEUDOSECTION:
-; EDNS: version: 0, flags:; udp: 65494
-;; QUESTION SECTION:
-;crates.io.                      IN     ANY    
-
-;; ANSWER SECTION:
-crates.io.                300    IN     TXT    "v=spf1 include:mailgun.org ~all"
-crates.io.                300    IN     MX     10 mxa.mailgun.org.
-crates.io.                300    IN     MX     10 mxb.mailgun.org.
-crates.io.                900    IN     SOA    ns-1064.awsdns-05.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 86400
-crates.io.                60     IN     A      13.226.2.64
-crates.io.                60     IN     A      13.226.2.33
-crates.io.                60     IN     A      13.226.2.63
-crates.io.                60     IN     A      13.226.2.87
-crates.io.                60     IN     NS     ns-817.awsdns-38.net.
-crates.io.                60     IN     NS     ns-1064.awsdns-05.org.
-crates.io.                60     IN     NS     ns-1543.awsdns-00.co.uk.
-crates.io.                60     IN     NS     ns-217.awsdns-27.com.
-
-;; ADDITIONAL SECTION:
-ns-217.awsdns-27.com.     22700  IN     A      205.251.192.217
-ns-817.awsdns-38.net.     151496 IN     A      205.251.195.49
-ns-1064.awsdns-05.org.    87690  IN     A      205.251.196.40
-ns-1543.awsdns-00.co.uk.  35046  IN     A      205.251.198.7
-ns-817.awsdns-38.net.     4691   IN     AAAA   2600:9000:5303:3100::1
-
-;; Query time: 16.550292ms
-;; SERVER: 127.0.0.53:53
-;; WHEN: Fri, 1 Nov 2024 08:55:57 +0200
-;; MSG SIZE rcvd: 487
+5 mx.pao1.isc.org.
+10 mx.ams1.isc.org.
 ```
+
+When no nameserver is given, ch4 queries the first nameserver of the
+operating system.
 
 
 ## Options
@@ -116,7 +88,7 @@ ns-817.awsdns-38.net.     4691   IN     AAAA   2600:9000:5303:3100::1
 The detailed list of options is shown via `--help` flag.
 
 ```shell
-$> ch4 --help
+ch4 --help
 ```
 ```text
 DNS Client
@@ -260,7 +232,7 @@ Options:
 The list of operating system configured nameservers is shown via the `--list-nameservers` flag.
 
 ```shell
-$> ch4 --list-nameservers
+ch4 --list-nameservers
 ```
 ```text
 8.8.8.8
@@ -271,24 +243,24 @@ $> ch4 --list-nameservers
 Build information is shown via `--info` flag.
 
 ```shell
-C:\> ch4.exe --info
+ch4 --info
 ```
 ```text
-build time:          Fri, 1 Nov 2024 06:47:29 +0000
-ch4 semver:          0.15.0
-rsdns semver:        0.19.0
-git hash:            0a00162c47289da7b28d76904af13e0b90248a8f
-compiler:            C:\\Users\\runneradmin\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\rustc.exe
-rustc:               rustc 1.82.0 (f6e511eec 2024-10-15)
-cargo features:      net_tokio, tokio
+build time:          Fri, 1 Jan 2027 17:43:20 +0000
+ch4 semver:          0.27.0
+rsdns semver:        0.35.0
+git hash:            9475b5abab5613b05f491ab17eedc8840461de9f
+compiler:            /home/runner/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc
+rustc:               rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo features:      default, net-tokio, tokio
 cargo profile:       debug
-cargo target:        x86_64-pc-windows-msvc
+cargo target:        x86_64-unknown-linux-gnu
 endianness:          little
 pointer width:       64
-build system name:   Windows
-build os version:    Windows Server 2022 Datacenter
+build system name:   Ubuntu
+build os version:    Linux (Ubuntu 26.04)
 build cpu vendor:    AuthenticAMD
-build cpu brand:     AMD EPYC 7763 64-Core Processor
+build cpu brand:     AMD EPYC 9V45 96-Core Processor
 ```
 
 ## Changelog
