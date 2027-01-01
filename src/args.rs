@@ -2,7 +2,7 @@ use crate::errors::Result;
 use clap::Parser;
 use rsdns::{
     clients::{ClientConfig, EDns, ProtocolStrategy, Recursion},
-    records::{Class, Type},
+    records::{Class, EdnsOption, EdnsOptionCode, Type},
 };
 use std::{
     net::{SocketAddr, ToSocketAddrs},
@@ -147,6 +147,9 @@ pub struct Args {
     ///                 Optionally, sets the EDNS version [0, 255].
     ///                 By default, EDNS is enabled with version 0.
     ///
+    /// +[no]nsid     - asks (does not ask) the server for its identifier
+    ///                 with the NSID option. Enables EDNS.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -263,6 +266,7 @@ impl Args {
         let mut edns_enabled = true;
         let mut edns_version: u8 = 0;
         let mut edns_udp_payload_size: u16 = 4096;
+        let mut nsid = false;
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -301,6 +305,11 @@ impl Args {
                     edns_version = get_param_val(s)
                 }
                 s if s.starts_with("+bufsize=") => edns_udp_payload_size = get_param_val(s),
+                "+nsid" => {
+                    nsid = true;
+                    edns_enabled = true
+                }
+                "+nonsid" => nsid = false,
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -357,6 +366,14 @@ impl Args {
             EDns::Off
         };
 
+        let mut options = Vec::new();
+        if edns_enabled && nsid {
+            options.push(EdnsOption {
+                code: EdnsOptionCode::NSID,
+                data: &[],
+            });
+        }
+
         #[allow(unused_mut)]
         let mut config = ClientConfig::with_nameserver(nameserver)
             .set_protocol_strategy(protocol_strategy)
@@ -371,7 +388,8 @@ impl Args {
                 None
             })
             .set_query_lifetime(Duration::from_millis(self.query_lifetime))
-            .set_edns(edns);
+            .set_edns(edns)
+            .set_edns_options(options);
 
         #[cfg(all(target_os = "linux", feature = "net-tokio", feature = "socket2"))]
         if let Some(ref bd) = self.bind_device {
@@ -621,5 +639,40 @@ mod tests {
         let conf = config(&["+noedns", "+coflag"]);
         assert!(!conf.compact_answers_ok());
         assert_eq!(conf.edns(), EDns::Off);
+    }
+
+    // Reads the EDNS options of the query of a command line that names a
+    // nameserver.
+    fn options(opts: &[&str]) -> Vec<(EdnsOptionCode, Vec<u8>)> {
+        config(opts)
+            .edns_options()
+            .map(|o| (o.code, o.data.to_vec()))
+            .collect()
+    }
+
+    // Exercises the NSID option of the query, which ch4 sends as dig does: on
+    // request only, empty, with +nsid enabling EDNS as it is read, and not
+    // at all when a later +noedns turns EDNS off. Simulates command lines
+    // with and without the option, and with +noedns before and after it.
+    #[test]
+    fn nsid_follows_dig() {
+        let nsid = vec![(EdnsOptionCode::NSID, vec![])];
+
+        // by default no option is sent
+        assert_eq!(options(&[]), []);
+
+        // +nsid sends the empty option, and the last option wins
+        assert_eq!(options(&["+nsid"]), nsid);
+        assert_eq!(options(&["+nsid", "+nonsid"]), []);
+
+        // +nsid enables EDNS as it is read
+        let conf = config(&["+noedns", "+nsid"]);
+        assert!(matches!(conf.edns(), EDns::On { version: 0, .. }));
+        assert_eq!(options(&["+noedns", "+nsid"]), nsid);
+
+        // a later +noedns turns EDNS off, and the option with it
+        let conf = config(&["+nsid", "+noedns"]);
+        assert_eq!(conf.edns(), EDns::Off);
+        assert_eq!(options(&["+nsid", "+noedns"]), []);
     }
 }

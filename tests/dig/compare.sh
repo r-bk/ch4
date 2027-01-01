@@ -202,11 +202,13 @@ options() {
         sed -e 's/^; EDE:/; Extended DNS Error:/'
 }
 
-# the queries whose responses carry EDNS options: the refusal of a name in a
-# zone that BIND does not serve, with recursion desired, carries an Extended
-# DNS Error
+# the queries whose responses carry EDNS options:
+# - the refusal of a name in a zone that BIND does not serve, with recursion
+#   desired, carries an Extended DNS Error
+# - the answer to +nsid carries the server-id of named.conf
 option_queries=(
     "nothere.test A +rec"
+    "example SOA +nsid"
 )
 
 # print the responses and compare their options
