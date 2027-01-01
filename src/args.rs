@@ -156,6 +156,9 @@ pub struct Args {
     ///                 is the length of the address by default. 0 stands
     ///                 for 0.0.0.0/0. Enables EDNS.
     ///
+    /// +[no]expire   - asks (does not ask) the server for the expire timer
+    ///                 of the zone with the EXPIRE option.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -274,6 +277,7 @@ impl Args {
         let mut edns_udp_payload_size: u16 = 4096;
         let mut nsid = false;
         let mut subnet = None;
+        let mut expire = false;
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -326,6 +330,8 @@ impl Args {
                     edns_enabled = true
                 }
                 "+nosubnet" => subnet = None,
+                "+expire" => expire = true,
+                "+noexpire" => expire = false,
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -394,6 +400,12 @@ impl Args {
                 options.push(EdnsOption {
                     code: EdnsOptionCode::EDNS_CLIENT_SUBNET,
                     data,
+                });
+            }
+            if expire {
+                options.push(EdnsOption {
+                    code: EdnsOptionCode::EDNS_EXPIRE,
+                    data: &[],
                 });
             }
         }
@@ -778,5 +790,23 @@ mod tests {
         ] {
             assert_eq!(subnet_data(value), None, "{value}");
         }
+    }
+
+    // Exercises the EXPIRE option of the query, which ch4 sends as dig does:
+    // on request only, empty, and only with EDNS, which +expire leaves as it
+    // is. Simulates command lines with and without the option, with
+    // +noexpire, and with +noedns.
+    #[test]
+    fn expire_follows_dig() {
+        let expire = vec![(EdnsOptionCode::EDNS_EXPIRE, vec![])];
+
+        // +expire sends the empty option, and the last option wins
+        assert_eq!(options(&["+expire"]), expire);
+        assert_eq!(options(&["+expire", "+noexpire"]), []);
+
+        // +expire leaves EDNS off, and sends no option without it
+        let conf = config(&["+noedns", "+expire"]);
+        assert_eq!(conf.edns(), EDns::Off);
+        assert_eq!(options(&["+noedns", "+expire"]), []);
     }
 }
