@@ -159,6 +159,11 @@ pub struct Args {
     /// +[no]expire   - asks (does not ask) the server for the expire timer
     ///                 of the zone with the EXPIRE option.
     ///
+    /// +[no]keepalive
+    ///               - asks (does not ask) the server how long it keeps an
+    ///                 idle TCP connection open, with the edns-tcp-keepalive
+    ///                 option. Needs +tcp.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -278,6 +283,7 @@ impl Args {
         let mut nsid = false;
         let mut subnet = None;
         let mut expire = false;
+        let mut keepalive = false;
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -332,6 +338,8 @@ impl Args {
                 "+nosubnet" => subnet = None,
                 "+expire" => expire = true,
                 "+noexpire" => expire = false,
+                "+keepalive" => keepalive = true,
+                "+nokeepalive" => keepalive = false,
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -405,6 +413,12 @@ impl Args {
             if expire {
                 options.push(EdnsOption {
                     code: EdnsOptionCode::EDNS_EXPIRE,
+                    data: &[],
+                });
+            }
+            if keepalive {
+                options.push(EdnsOption {
+                    code: EdnsOptionCode::EDNS_TCP_KEEPALIVE,
                     data: &[],
                 });
             }
@@ -808,5 +822,23 @@ mod tests {
         let conf = config(&["+noedns", "+expire"]);
         assert_eq!(conf.edns(), EDns::Off);
         assert_eq!(options(&["+noedns", "+expire"]), []);
+    }
+
+    // Exercises the edns-tcp-keepalive option of the query, which ch4 sends
+    // on request only, empty, and only with EDNS, which +keepalive leaves as
+    // it is. Simulates command lines with and without the option over TCP,
+    // with +nokeepalive, and with +noedns.
+    #[test]
+    fn keepalive_follows_dig() {
+        let keepalive = vec![(EdnsOptionCode::EDNS_TCP_KEEPALIVE, vec![])];
+
+        // +keepalive sends the empty option, and the last option wins
+        assert_eq!(options(&["+tcp", "+keepalive"]), keepalive);
+        assert_eq!(options(&["+tcp", "+keepalive", "+nokeepalive"]), []);
+
+        // +keepalive leaves EDNS off, and sends no option without it
+        let conf = config(&["+tcp", "+noedns", "+keepalive"]);
+        assert_eq!(conf.edns(), EDns::Off);
+        assert_eq!(options(&["+tcp", "+noedns", "+keepalive"]), []);
     }
 }
