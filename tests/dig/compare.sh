@@ -199,16 +199,22 @@ options() {
     awk '/^;; OPT PSEUDOSECTION:/ { opt = 1; next }
         opt && !/^; / { opt = 0 }
         (opt && !/^; EDNS:/) || /^ch4 failed/' |
-        sed -e 's/^; EDE:/; Extended DNS Error:/'
+        sed -e 's/^; EDE:/; Extended DNS Error:/' \
+            -e 's/^; CLIENT-SUBNET:/; edns-client-subnet:/'
 }
 
 # the queries whose responses carry EDNS options:
 # - the refusal of a name in a zone that BIND does not serve, with recursion
 #   desired, carries an Extended DNS Error
 # - the answer to +nsid carries the server-id of named.conf
+# - the answer to +subnet echoes the subnet with a scope of 0
 option_queries=(
     "nothere.test A +rec"
     "example SOA +nsid"
+    "example SOA +subnet=192.0.2.1/24"
+    "example SOA +subnet=2001:db8::1/56"
+    "example SOA +subnet=10/8"
+    "example SOA +subnet=0"
 )
 
 # print the responses and compare their options
