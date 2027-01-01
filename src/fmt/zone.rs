@@ -13,6 +13,7 @@ use rsdns::{
 };
 use std::{
     fmt::{self, Display, Write},
+    io,
     net::SocketAddr,
     time::{Duration, SystemTime},
 };
@@ -122,31 +123,31 @@ impl<'a, 'b> Output<'a, 'b> {
         Ok((sizes, opt))
     }
 
-    pub fn print(&self) -> Result<()> {
+    pub fn print<W: io::Write>(&self, out: &mut W) -> Result<()> {
         if MessageReader::new(self.msg)?.header()?.qd_count == 0 {
-            println!(";; missing question section");
+            writeln!(out, ";; missing question section")?;
         }
-        self.print_header();
-        self.print_message()?;
-        self.print_footer();
+        self.print_header(out)?;
+        self.print_message(out)?;
+        self.print_footer(out)?;
         Ok(())
     }
 
-    fn print_message(&self) -> Result<()> {
+    fn print_message<W: io::Write>(&self, out: &mut W) -> Result<()> {
         let mut mr = MessageReader::new(self.msg)?;
         let header = mr.header()?;
-        println!("{}", self.format_response_header(&header)?);
+        writeln!(out, "{}", self.format_response_header(&header)?)?;
         if self.opt.is_some() {
-            print!("{}", self.format_opt()?);
+            write!(out, "{}", self.format_opt()?)?;
         }
         if header.qd_count == 0 {
             let records = self.format_records(&mut mr, &header)?;
             if let Some(records) = records.strip_prefix('\n') {
-                println!("{records}");
+                writeln!(out, "{records}")?;
             }
         } else {
-            println!("{}", self.format_question(&mut mr)?);
-            println!("{}", self.format_records(&mut mr, &header)?);
+            writeln!(out, "{}", self.format_question(&mut mr)?)?;
+            writeln!(out, "{}", self.format_records(&mut mr, &header)?)?;
         }
         Ok(())
     }
@@ -653,12 +654,14 @@ impl<'a, 'b> Output<'a, 'b> {
         Ok(output)
     }
 
-    fn print_header(&self) {
-        println!(
+    fn print_header<W: io::Write>(&self, out: &mut W) -> Result<()> {
+        writeln!(
+            out,
             "; <<>> ch4 {} <<>> {}",
             env!("CH4_VERSION"),
             self.args.cmd_line()
-        );
+        )?;
+        Ok(())
     }
 
     fn format_opt(&self) -> Result<String> {
@@ -690,20 +693,21 @@ impl<'a, 'b> Output<'a, 'b> {
         }
     }
 
-    fn print_footer(&self) {
+    fn print_footer<W: io::Write>(&self, out: &mut W) -> Result<()> {
         if let Some(elapsed) = self.elapsed {
-            println!(";; Query time: {elapsed:?}");
+            writeln!(out, ";; Query time: {elapsed:?}")?;
         }
         if let Some(ns) = self.ns {
-            println!(";; SERVER: {ns}");
+            writeln!(out, ";; SERVER: {ns}")?;
         }
         if let Some(ts) = self.ts {
             let when = ZonedDateTime::try_from(ts)
                 .and_then(|zdt| rfc2822::to_string(&zdt))
                 .expect("failed to format the query time");
-            println!(";; WHEN: {when}");
+            writeln!(out, ";; WHEN: {when}")?;
         }
-        println!(";; MSG SIZE rcvd: {}", self.msg.len());
+        writeln!(out, ";; MSG SIZE rcvd: {}", self.msg.len())?;
+        Ok(())
     }
 }
 
