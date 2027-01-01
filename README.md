@@ -1,10 +1,9 @@
 # ch4 - DNS Client Tool
 
-**ch4** is a DNS Client CLI tool built around [rsdns](https://github.com/r-bk/rsdns).
-
-*ch4's* primary goal is to expose *rsdns's* capabilities in a concise manner.
-It can be used as a simple substitute for [dig](https://en.wikipedia.org/wiki/Dig_(command)),
-with which it tries to be mostly compatible.
+**ch4** is a DNS client for the command line in the spirit of
+[dig](https://en.wikipedia.org/wiki/Dig_(command)), built on
+[rsdns](https://github.com/r-bk/rsdns). Its goal is to expose the capabilities
+of *rsdns* in a concise manner, and it prints responses as *dig* does.
 
 [![crates.io][crates-badge]][crates-url]
 
@@ -13,8 +12,25 @@ with which it tries to be mostly compatible.
 
 ## Features
 
-1. Built on Linux and Windows
-2. Auto-detection of operating system's default nameserver
+- Prints responses as *dig* does, with the same record data and escapes, for
+  more than 80 record types, and any other type in the generic format of
+  [RFC 3597]. The CI compares the output with that of *dig*.
+- Sends DNS cookies by default, and takes no response that carries another
+  client cookie than the one it sent.
+- Sends the EDNS options NSID, client subnet, EXPIRE and TCP keepalive, and
+  any other option by its code. Prints the EDNS options of a response,
+  Extended DNS Errors included.
+- Sets the RD, AD, CD, DO and CO flags of the query.
+- Queries over UDP with TCP after a truncated response, over TCP alone or over
+  UDP alone.
+- Queries the first nameserver of the operating system when none is given.
+- Queries several names in one run.
+- Prints the record data alone with `+short`, or the response as a Rust array
+  with `+rust`.
+- Saves responses to a file with `--save`, and prints them again with
+  `--read`.
+- Builds with tokio, smol or the blocking sockets of std.
+- Runs on Linux and Windows, where the CI tests it.
 
 
 ## Supported RFCs
