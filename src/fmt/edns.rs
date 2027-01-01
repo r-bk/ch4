@@ -1,7 +1,7 @@
 use crate::errors::Result;
 use rsdns::records::{
     EdnsOption, EdnsOptionCode,
-    options::{ClientSubnet, Expire, ExtendedDnsError, OptionData, UpdateLease},
+    options::{ClientSubnet, Expire, ExtendedDnsError, OptionData, TcpKeepalive, UpdateLease},
 };
 use std::fmt::Write;
 
@@ -15,6 +15,8 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
         EdnsOptionCode::EDNS_EXPIRE => write_as(w, option, write_expire),
         EdnsOptionCode::COOKIE => write_cookie(w, option.data),
+        EdnsOptionCode::EDNS_TCP_KEEPALIVE => write_as(w, option, write_keepalive),
+        EdnsOptionCode::PADDING => write_padding(w, option.data),
         EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
         _ => write_generic(w, option.data),
     }
@@ -91,6 +93,19 @@ fn write_cookie<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
         for b in data {
             write!(w, "{b:02x}")?;
         }
+    }
+    Ok(())
+}
+
+fn write_keepalive<W: Write>(w: &mut W, keepalive: TcpKeepalive) -> Result<()> {
+    let timeout = keepalive.timeout;
+    write!(w, " {}.{} secs", timeout / 10, timeout % 10)?;
+    Ok(())
+}
+
+fn write_padding<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
+    if !data.is_empty() {
+        write!(w, " ({} bytes)", data.len())?;
     }
     Ok(())
 }
@@ -261,6 +276,40 @@ mod tests {
             cookie,
             "; COOKIE: 0123456789abcdef010000006b378fb14142434445464748"
         );
+    }
+
+    // Exercises the edns-tcp-keepalive option, which dig prints as the timeout
+    // in seconds, from its units of 100 milliseconds. Simulates a server that
+    // keeps a connection open for 30 seconds, one for half a second, the
+    // empty option of a query, and data that rsdns refuses: three octets.
+    #[test]
+    fn keepalive_prints_seconds() {
+        let print = |data: &[u8]| print(EdnsOptionCode::EDNS_TCP_KEEPALIVE, data);
+
+        // the timeout in seconds, with the tenths
+        assert_eq!(print(b"\x01\x2c"), "; edns-tcp-keepalive: 30.0 secs");
+        assert_eq!(print(b"\x00\x05"), "; edns-tcp-keepalive: 0.5 secs");
+
+        // the empty option of a query is its name alone
+        assert_eq!(print(b""), "; edns-tcp-keepalive:");
+
+        // data of three octets prints in the generic form
+        let keepalive = print(b"\x01\x2c\x00");
+        assert_eq!(keepalive, r#"; edns-tcp-keepalive: 01 2c 00 (".,.")"#);
+    }
+
+    // Exercises the Padding option, which dig prints as its length. Simulates
+    // the padding of a response to a block of 128 octets and the empty option
+    // of a query.
+    #[test]
+    fn padding_prints_length() {
+        let print = |data: &[u8]| print(EdnsOptionCode::PADDING, data);
+
+        // the length alone
+        assert_eq!(print(&[0; 102]), "; Padding: (102 bytes)");
+
+        // the empty option of a query is its name alone
+        assert_eq!(print(b""), "; Padding:");
     }
 
     // Exercises the Extended DNS Error option, which dig prints as its code,
