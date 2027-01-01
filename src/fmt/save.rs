@@ -1,4 +1,4 @@
-use crate::errors::Result;
+use crate::errors::{Result, kind};
 use base64::{Engine as _, engine::general_purpose::STANDARD as Base64Engine};
 use jiff::Timestamp;
 use rsdns::records::Type;
@@ -128,8 +128,10 @@ impl EncodedMessage {
         None
     }
 
-    pub fn msg(&self) -> Vec<u8> {
-        Base64Engine.decode(&self.data).unwrap_or_default()
+    pub fn msg(&self) -> Result<Vec<u8>> {
+        Base64Engine
+            .decode(&self.data)
+            .map_err(|_| kind::JSON_BASE64.into())
     }
 
     pub fn time(&self) -> Option<SystemTime> {
@@ -172,5 +174,26 @@ mod tests {
             // decode the pair and check the original time comes back
             assert_eq!(SystemTime::from(et), st);
         }
+    }
+
+    // Checks that a saved message that is not base64 fails, rather than reads
+    // as an empty message. Simulates a damaged or hand-edited file.
+    #[test]
+    fn msg_fails_on_bad_base64() {
+        let encoded = |data: &str| EncodedMessage {
+            data: data.to_string(),
+            qname: None,
+            qtype: None,
+            nameserver: None,
+            timestamp: None,
+            duration: None,
+        };
+
+        // base64 decodes to the message
+        assert_eq!(encoded("AAEC").msg().unwrap(), [0, 1, 2]);
+
+        // text that is not base64 fails
+        let err = encoded("not base64!").msg().unwrap_err();
+        assert_eq!(err.kind(), kind::JSON_BASE64);
     }
 }

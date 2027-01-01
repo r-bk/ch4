@@ -88,7 +88,7 @@ impl<'a> Format<'a> {
             self.add(
                 r.qname(),
                 r.qtype(),
-                &r.msg(),
+                &r.msg()?,
                 r.nameserver(),
                 r.time(),
                 r.elapsed(),
