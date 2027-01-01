@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `+subnet` fails on a prefix length longer than the address, which *dig*
     cuts to the length of the address.
   - `+ednsopt` takes the option code as a number alone, fails on the option
-    10 with `+cookie`, and on the option 11 without `+tcp`.
+    10 without `+nocookie`, and on the option 11 without `+tcp`.
   - ch4 takes no response with another client cookie than the one it sent,
     nor one with a malformed COOKIE option, and the query fails, over UDP
     once it times out. *dig* prints the first with `(bad)`, and either prints
@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - fail on a response with more than one `OPT` record, or whose EDNS options
   end past the data of its `OPT` record, but with `+short` and `+rust`. Until
   now ch4 printed such a response.
+- send DNS cookies by default, as *dig* does. `+nocookie` sends none. Until
+  now ch4 sent no cookie.
+- send 1232 as the EDNS UDP payload size by default, as *dig* does.
+  `+bufsize=4096` sends the earlier size. Until now ch4 sent 4096. A response
+  of more than 1232 octets comes truncated over UDP, and ch4 repeats the query
+  over TCP unless `+notcp` is given.
 - print the names of the response codes 6 to 11 and 17 to 23 in the status of
   a response, e.g. `status: NOTAUTH`. Until now ch4 printed `RCODE<n>`, e.g.
   `status: RCODE9`. *dig* prints the same names, but for 11, which it prints
