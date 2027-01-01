@@ -164,6 +164,10 @@ at your option.
 
 ## Contribution
 
+[AGENTS.md](AGENTS.md) holds the rules of the repository for people and
+agents alike: the checks to run before pushing, the style of the code and of
+the commit messages, and how pull requests land.
+
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
