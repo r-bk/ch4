@@ -4,8 +4,8 @@ use rsdns::{
     records::{
         EdnsOption, EdnsOptionCode,
         options::{
-            Chain, ClientSubnet, Expire, ExtendedDnsError, OptionData, ReportChannel, TcpKeepalive,
-            UpdateLease,
+            Chain, ClientSubnet, Expire, ExtendedDnsError, LongLivedQuery, OptionData,
+            ReportChannel, TcpKeepalive, UpdateLease,
         },
     },
 };
@@ -17,6 +17,7 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         None => write!(w, "; OPT={}:", option.code)?,
     }
     match option.code {
+        EdnsOptionCode::LLQ => write_as(w, option, write_llq),
         EdnsOptionCode::UPDATE_LEASE => write_as(w, option, write_update_lease),
         EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
         EdnsOptionCode::EDNS_EXPIRE => write_as(w, option, write_expire),
@@ -39,6 +40,15 @@ fn write_as<W: Write, D: OptionData>(
         Ok(data) => write_data(w, data),
         Err(_) => write_generic(w, option.data),
     }
+}
+
+fn write_llq<W: Write>(w: &mut W, llq: LongLivedQuery) -> Result<()> {
+    write!(
+        w,
+        " Version: {}, Opcode: {}, Error: {}, Identifier: {}, Lifetime: {}",
+        llq.version, llq.opcode, llq.error, llq.id, llq.lease
+    )?;
+    Ok(())
 }
 
 fn write_duration<W: Write>(w: &mut W, secs: u32) -> Result<()> {
@@ -211,6 +221,28 @@ mod tests {
         let unknown = print(EdnsOptionCode::from(65001), b"\xde\xad");
         assert_eq!(unknown, r#"; OPT=65001: de ad ("..")"#);
     }
+
+    // Exercises the LLQ option, which dig prints as its fields, each named.
+    // Simulates the response of a server that sets up a long-lived query for
+    // an hour, and data that rsdns refuses: an octet short.
+    #[test]
+    fn llq_prints_fields() {
+        let print = |data: &[u8]| print(EdnsOptionCode::LLQ, data);
+
+        // version 1, opcode 1 (setup), no error, an identifier and a lease
+        let mut data = b"\x00\x01\x00\x01\x00\x00".to_vec();
+        data.extend_from_slice(b"\x01\x02\x03\x04\x05\x06\x07\x08\x00\x00\x0e\x10");
+        assert_eq!(
+            print(&data),
+            "; LLQ: Version: 1, Opcode: 1, Error: 0, Identifier: 72623859790382856, \
+             Lifetime: 3600"
+        );
+
+        // data an octet short prints in the generic form
+        let llq = print(&data[..17]);
+        assert!(llq.starts_with("; LLQ: 00 01 00 01 00 00 01 02 "), "{llq}");
+    }
+
     // Exercises the Update Lease option, which dig prints as the lease and
     // the key lease in seconds, followed by the same as a duration. Simulates
     // the response of a server to an update with a lease alone, one with a
