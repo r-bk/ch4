@@ -9,9 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- print the EDNS options of a response in the OPT pseudosection, one on a
+  line, e.g. `; Extended DNS Error: 18 (Prohibited)`. ch4 prints them as
+  *dig* does, with these differences:
+  - ch4 names the options and the Extended DNS Error codes as the IANA
+    registry does, e.g. `Extended DNS Error` and `edns-client-subnet` where
+    *dig* prints `EDE` and `CLIENT-SUBNET`.
+  - ch4 prints the data of `edns-key-tag` and of the options 16 and 17 in hex,
+    which *dig* prints as numbers.
+  - ch4 prints every byte of a text outside printable ASCII as a dot, where
+    *dig* prints the bytes above 127 as they are.
+
 ### Changed
 
 - upgrade to `rsdns v0.35.0`
+- fail on a response with more than one `OPT` record, or whose EDNS options
+  end past the data of its `OPT` record, but with `+short` and `+rust`. Until
+  now ch4 printed such a response.
 - print the names of the response codes 6 to 11 and 17 to 23 in the status of
   a response, e.g. `status: NOTAUTH`. Until now ch4 printed `RCODE<n>`, e.g.
   `status: RCODE9`. *dig* prints the same names, but for 11, which it prints
