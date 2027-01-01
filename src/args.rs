@@ -165,7 +165,7 @@ pub struct Args {
     ///                 option. Needs +tcp.
     ///
     /// +[no]cookie   - sends and checks (does not send) DNS cookies.
-    ///                 Enables EDNS.
+    ///                 Enables EDNS. Cookies are sent by default.
     ///
     /// +ednsopt=#[:hex]
     ///               - sends the EDNS option of the code, with the data in
@@ -297,7 +297,7 @@ impl Args {
         let mut subnet = None;
         let mut expire = false;
         let mut keepalive = false;
-        let mut dns_cookies = false;
+        let mut dns_cookies = true;
         let mut ednsopts = Vec::new();
 
         for a in self.positional.iter() {
@@ -887,23 +887,26 @@ mod tests {
         assert_eq!(options(&["+tcp", "+noedns", "+keepalive"]), []);
     }
 
-    // Exercises DNS cookies, which ch4 sends as dig does: on request, with
-    // +cookie enabling EDNS as it is read, and not at all when a later
+    // Exercises DNS cookies, which ch4 sends as dig does: by default and on
+    // request, with +cookie enabling EDNS as it is read, and not at all when
     // +noedns turns EDNS off. Exercises also whether rsdns checked the
     // cookies of the printed responses, which it did not for the responses
-    // of --read. Simulates command lines with and without the option, with
-    // +noedns before and after it, and with --read.
+    // of --read. Simulates command lines with and without the options, with
+    // +noedns before and after +cookie, and with --read.
     #[test]
     fn cookies_follow_dig() {
-        // by default no cookie is sent
-        assert!(!config(&[]).dns_cookies());
+        // by default cookies are sent
+        assert!(config(&[]).dns_cookies());
 
-        // +cookie sends cookies, and the last option wins
-        assert!(config(&["+cookie"]).dns_cookies());
-        assert!(!config(&["+cookie", "+nocookie"]).dns_cookies());
+        // +nocookie sends none, and the last option wins
+        assert!(!config(&["+nocookie"]).dns_cookies());
+        assert!(config(&["+nocookie", "+cookie"]).dns_cookies());
+
+        // +noedns turns EDNS off, and cookies with it
+        assert!(!config(&["+noedns"]).dns_cookies());
 
         // +cookie enables EDNS as it is read
-        let conf = config(&["+noedns", "+cookie"]);
+        let conf = config(&["+nocookie", "+noedns", "+cookie"]);
         assert!(conf.dns_cookies());
         assert!(matches!(conf.edns(), EDns::On { version: 0, .. }));
 
