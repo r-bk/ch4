@@ -1,3 +1,4 @@
+mod edns;
 mod rdata;
 mod rrset;
 mod rust;
