@@ -1,5 +1,8 @@
 use crate::errors::Result;
-use rsdns::records::EdnsOption;
+use rsdns::records::{
+    EdnsOption, EdnsOptionCode,
+    options::{ExtendedDnsError, OptionData},
+};
 use std::fmt::Write;
 
 pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
@@ -7,7 +10,34 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         Some(name) => write!(w, "; {name}:")?,
         None => write!(w, "; OPT={}:", option.code)?,
     }
-    write_generic(w, option.data)
+    match option.code {
+        EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
+        _ => write_generic(w, option.data),
+    }
+}
+
+fn write_as<W: Write, D: OptionData>(
+    w: &mut W,
+    option: EdnsOption<'_>,
+    write_data: impl FnOnce(&mut W, D) -> Result<()>,
+) -> Result<()> {
+    match option.data_as::<D>() {
+        Ok(data) => write_data(w, data),
+        Err(_) => write_generic(w, option.data),
+    }
+}
+
+fn write_ede<W: Write>(w: &mut W, ede: ExtendedDnsError) -> Result<()> {
+    write!(w, " {}", ede.info_code.value())?;
+    if let Some(name) = ede.info_code.name() {
+        write!(w, " ({name})")?;
+    }
+    if !ede.extra_text.is_empty() {
+        w.write_str(": (")?;
+        write_printable(w, ede.extra_text.as_bytes())?;
+        w.write_char(')')?;
+    }
+    Ok(())
 }
 
 fn write_generic<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
@@ -39,7 +69,6 @@ fn write_printable<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rsdns::records::EdnsOptionCode;
 
     // Prints an option as the pseudosection does.
     fn print(code: EdnsOptionCode, data: &[u8]) -> String {
@@ -69,5 +98,41 @@ mod tests {
         // an option without a name is printed by its number
         let unknown = print(EdnsOptionCode::from(65001), b"\xde\xad");
         assert_eq!(unknown, r#"; OPT=65001: de ad ("..")"#);
+    }
+    // Exercises the Extended DNS Error option, which dig prints as its code,
+    // the name of the code and the text of the server. Simulates the reason
+    // of a validating resolver for a SERVFAIL, an error without a text, a
+    // code that IANA does not assign, a text with a control character and
+    // letters outside ASCII, and data that rsdns refuses: text that is not
+    // UTF-8 and data shorter than a code.
+    #[test]
+    fn ede_prints_code_and_text() {
+        let print = |data: &[u8]| print(EdnsOptionCode::EXTENDED_DNS_ERROR, data);
+
+        // the code, its name and the text
+        let ede = print(b"\x00\x09no SEP matching the DS found for dnssec-failed.org.");
+        assert_eq!(
+            ede,
+            "; Extended DNS Error: 9 (DNSKEY Missing): \
+             (no SEP matching the DS found for dnssec-failed.org.)"
+        );
+
+        // the code and its name alone, without a text
+        let ede = print(b"\x00\x12");
+        assert_eq!(ede, "; Extended DNS Error: 18 (Prohibited)");
+
+        // a code without a name is its number
+        let ede = print(b"\x00\x63text");
+        assert_eq!(ede, "; Extended DNS Error: 99: (text)");
+
+        // every byte of the text outside printable ASCII is a dot
+        let ede = print("\x00\x00\x1b[2Jcaf\u{e9}".as_bytes());
+        assert_eq!(ede, "; Extended DNS Error: 0 (Other Error): (.[2Jcaf..)");
+
+        // text that is not UTF-8 and a lone octet print in the generic form
+        let ede = print(b"\x00\x14\xff");
+        assert_eq!(ede, r#"; Extended DNS Error: 00 14 ff ("...")"#);
+        let ede = print(b"\x01");
+        assert_eq!(ede, r#"; Extended DNS Error: 01 (".")"#);
     }
 }
