@@ -192,6 +192,35 @@ if [[ -n $missing ]]; then
     printf '%s\n' "$missing" | sed 's/^/    /'
 fi
 
+# Keeps the EDNS options of the OPT pseudosection, with the names that dig
+# gives them replaced by the names of IANA that ch4 prints, and a failure of
+# ch4.
+options() {
+    awk '/^;; OPT PSEUDOSECTION:/ { opt = 1; next }
+        opt && !/^; / { opt = 0 }
+        (opt && !/^; EDNS:/) || /^ch4 failed/' |
+        sed -e 's/^; EDE:/; Extended DNS Error:/'
+}
+
+# the queries whose responses carry EDNS options: the refusal of a name in a
+# zone that BIND does not serve, with recursion desired, carries an Extended
+# DNS Error
+option_queries=(
+    "nothere.test A +rec"
+)
+
+# print the responses and compare their options
+for query in "${option_queries[@]}"; do
+    read -ra words <<<"$query"
+    queries=$((queries + 1))
+    expected=$(run_dig +nocookie "${words[@]}" | options)
+    actual=$(run_ch4 "${words[@]}" | options)
+    if [[ -z $expected ]]; then
+        fail "$query: no option from dig"
+    fi
+    check "$query options" "$expected" "$actual"
+done
+
 echo "$queries queries, $failures failures"
 if [[ $failures -ne 0 ]]; then
     docker logs "$container" 2>&1 | grep -i -e error -e warning || true
