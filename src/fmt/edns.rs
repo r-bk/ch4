@@ -1,7 +1,7 @@
 use crate::errors::Result;
 use rsdns::records::{
     EdnsOption, EdnsOptionCode,
-    options::{ExtendedDnsError, OptionData},
+    options::{ClientSubnet, ExtendedDnsError, OptionData},
 };
 use std::fmt::Write;
 
@@ -11,6 +11,7 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         None => write!(w, "; OPT={}:", option.code)?,
     }
     match option.code {
+        EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
         EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
         _ => write_generic(w, option.data),
     }
@@ -25,6 +26,15 @@ fn write_as<W: Write, D: OptionData>(
         Ok(data) => write_data(w, data),
         Err(_) => write_generic(w, option.data),
     }
+}
+
+fn write_ecs<W: Write>(w: &mut W, ecs: ClientSubnet) -> Result<()> {
+    write!(
+        w,
+        " {}/{}/{}",
+        ecs.address, ecs.source_prefix_length, ecs.scope_prefix_length
+    )?;
+    Ok(())
 }
 
 fn write_ede<W: Write>(w: &mut W, ede: ExtendedDnsError) -> Result<()> {
@@ -99,6 +109,31 @@ mod tests {
         let unknown = print(EdnsOptionCode::from(65001), b"\xde\xad");
         assert_eq!(unknown, r#"; OPT=65001: de ad ("..")"#);
     }
+    // Exercises the edns-client-subnet option, which dig prints as the address
+    // with the source and the scope prefix lengths. Simulates the responses of
+    // a server to an IPv4 /24, to an IPv6 /56 with a scope of /48, and to the
+    // /0 of a client that keeps its address private, and data that rsdns
+    // refuses: an address with bits set past the source prefix.
+    #[test]
+    fn ecs_prints_address_and_prefixes() {
+        let print = |data: &[u8]| print(EdnsOptionCode::EDNS_CLIENT_SUBNET, data);
+
+        // the address, the source prefix length and the scope prefix length
+        let ecs = print(b"\x00\x01\x18\x00\xc0\x00\x02");
+        assert_eq!(ecs, "; edns-client-subnet: 192.0.2.0/24/0");
+        let ecs = print(b"\x00\x02\x38\x30\x20\x01\x0d\xb8\x00\x01\x02");
+        assert_eq!(ecs, "; edns-client-subnet: 2001:db8:1:200::/56/48");
+        let ecs = print(b"\x00\x01\x00\x00");
+        assert_eq!(ecs, "; edns-client-subnet: 0.0.0.0/0/0");
+
+        // an address with bits past the prefix prints in the generic form
+        let ecs = print(b"\x00\x01\x17\x00\xc0\x00\x03");
+        assert_eq!(
+            ecs,
+            r#"; edns-client-subnet: 00 01 17 00 c0 00 03 (".......")"#
+        );
+    }
+
     // Exercises the Extended DNS Error option, which dig prints as its code,
     // the name of the code and the text of the server. Simulates the reason
     // of a validating resolver for a SERVFAIL, an error without a text, a
