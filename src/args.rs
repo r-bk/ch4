@@ -164,6 +164,9 @@ pub struct Args {
     ///                 idle TCP connection open, with the edns-tcp-keepalive
     ///                 option. Needs +tcp.
     ///
+    /// +[no]cookie   - sends and checks (does not send) DNS cookies.
+    ///                 Enables EDNS.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -217,6 +220,10 @@ impl Args {
         } else {
             false
         }
+    }
+
+    pub fn cookies_checked(&self) -> bool {
+        self.config.dns_cookies() && !self.has_read_path()
     }
 
     pub fn qtype(&self) -> Type {
@@ -284,6 +291,7 @@ impl Args {
         let mut subnet = None;
         let mut expire = false;
         let mut keepalive = false;
+        let mut dns_cookies = false;
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -340,6 +348,11 @@ impl Args {
                 "+noexpire" => expire = false,
                 "+keepalive" => keepalive = true,
                 "+nokeepalive" => keepalive = false,
+                "+cookie" => {
+                    dns_cookies = true;
+                    edns_enabled = true
+                }
+                "+nocookie" => dns_cookies = false,
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -439,7 +452,8 @@ impl Args {
             })
             .set_query_lifetime(Duration::from_millis(self.query_lifetime))
             .set_edns(edns)
-            .set_edns_options(options);
+            .set_edns_options(options)
+            .set_dns_cookies(dns_cookies && edns_enabled);
 
         #[cfg(all(target_os = "linux", feature = "net-tokio", feature = "socket2"))]
         if let Some(ref bd) = self.bind_device {
@@ -840,5 +854,40 @@ mod tests {
         let conf = config(&["+tcp", "+noedns", "+keepalive"]);
         assert_eq!(conf.edns(), EDns::Off);
         assert_eq!(options(&["+tcp", "+noedns", "+keepalive"]), []);
+    }
+
+    // Exercises DNS cookies, which ch4 sends as dig does: on request, with
+    // +cookie enabling EDNS as it is read, and not at all when a later
+    // +noedns turns EDNS off. Exercises also whether rsdns checked the
+    // cookies of the printed responses, which it did not for the responses
+    // of --read. Simulates command lines with and without the option, with
+    // +noedns before and after it, and with --read.
+    #[test]
+    fn cookies_follow_dig() {
+        // by default no cookie is sent
+        assert!(!config(&[]).dns_cookies());
+
+        // +cookie sends cookies, and the last option wins
+        assert!(config(&["+cookie"]).dns_cookies());
+        assert!(!config(&["+cookie", "+nocookie"]).dns_cookies());
+
+        // +cookie enables EDNS as it is read
+        let conf = config(&["+noedns", "+cookie"]);
+        assert!(conf.dns_cookies());
+        assert!(matches!(conf.edns(), EDns::On { version: 0, .. }));
+
+        // a later +noedns turns EDNS off, and cookies with it
+        let conf = config(&["+cookie", "+noedns"]);
+        assert!(!conf.dns_cookies());
+        assert_eq!(conf.edns(), EDns::Off);
+
+        // rsdns checks the cookies of a query, but not of a response that
+        // --read reads from a file
+        for (read, checked) in [(&[][..], true), (&["--read", "responses.json"], false)] {
+            let argv = ["ch4", "@127.0.0.1", "+cookie"].iter().chain(read);
+            let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
+            args.parse_args().expect("failed to read the options");
+            assert_eq!(args.cookies_checked(), checked, "{read:?}");
+        }
     }
 }

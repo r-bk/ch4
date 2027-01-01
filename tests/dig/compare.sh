@@ -193,8 +193,8 @@ if [[ -n $missing ]]; then
 fi
 
 # Keeps the EDNS options of the OPT pseudosection, with the names that dig
-# gives them replaced by the names of IANA that ch4 prints, and a failure of
-# ch4.
+# gives them replaced by the names of IANA that ch4 prints and the random
+# cookies left out, and a failure of ch4.
 options() {
     awk '/^;; OPT PSEUDOSECTION:/ { opt = 1; next }
         opt && !/^; / { opt = 0 }
@@ -202,7 +202,8 @@ options() {
         sed -e 's/^; EDE:/; Extended DNS Error:/' \
             -e 's/^; CLIENT-SUBNET:/; edns-client-subnet:/' \
             -e 's/^; EXPIRE:/; EDNS EXPIRE:/' \
-            -e 's/^; TCP-KEEPALIVE:/; edns-tcp-keepalive:/'
+            -e 's/^; TCP-KEEPALIVE:/; edns-tcp-keepalive:/' \
+            -e 's/^; COOKIE: [0-9a-f]*/; COOKIE: <cookie>/'
 }
 
 # the queries whose responses carry EDNS options:
@@ -212,6 +213,7 @@ options() {
 # - the answer to +subnet echoes the subnet with a scope of 0
 # - the answer to +expire for a secondary zone carries its expire timer
 # - the answer to +keepalive over TCP carries the timeout of BIND
+# - the answer to +cookie carries the client cookie and a server cookie
 option_queries=(
     "nothere.test A +rec"
     "example SOA +nsid"
@@ -221,6 +223,7 @@ option_queries=(
     "example SOA +subnet=0"
     "obsolete.example SOA +expire"
     "example SOA +tcp +keepalive"
+    "example SOA +cookie"
 )
 
 # print the responses and compare their options; the expire timer counts
@@ -230,7 +233,7 @@ for query in "${option_queries[@]}"; do
     queries=$((queries + 1))
     for _ in 1 2 3; do
         expected=$(run_dig +nocookie "${words[@]}" | options)
-        actual=$(run_ch4 "${words[@]}" | options)
+        actual=$(run_ch4 +nocookie "${words[@]}" | options)
         [[ $expected != "$actual" ]] || break
     done
     if [[ -z $expected ]]; then

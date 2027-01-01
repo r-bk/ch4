@@ -11,7 +11,11 @@ use rsdns::{
 };
 use std::fmt::Write;
 
-pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
+pub fn write_option<W: Write>(
+    w: &mut W,
+    option: EdnsOption<'_>,
+    cookies_checked: bool,
+) -> Result<()> {
     match option.code.name() {
         Some(name) => write!(w, "; {name}:")?,
         None => write!(w, "; OPT={}:", option.code)?,
@@ -21,7 +25,7 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         EdnsOptionCode::UPDATE_LEASE => write_as(w, option, write_update_lease),
         EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
         EdnsOptionCode::EDNS_EXPIRE => write_as(w, option, write_expire),
-        EdnsOptionCode::COOKIE => write_cookie(w, option.data),
+        EdnsOptionCode::COOKIE => write_cookie(w, option.data, cookies_checked),
         EdnsOptionCode::EDNS_TCP_KEEPALIVE => write_as(w, option, write_keepalive),
         EdnsOptionCode::PADDING => write_padding(w, option.data),
         EdnsOptionCode::CHAIN => write_as(w, option, write_chain),
@@ -105,11 +109,18 @@ fn write_expire<W: Write>(w: &mut W, expire: Expire) -> Result<()> {
     Ok(())
 }
 
-fn write_cookie<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
+fn write_cookie<W: Write>(w: &mut W, data: &[u8], checked: bool) -> Result<()> {
     if !data.is_empty() {
         w.write_char(' ')?;
         for b in data {
             write!(w, "{b:02x}")?;
+        }
+        if checked {
+            w.write_str(if data.len() >= 16 {
+                " (good)"
+            } else {
+                " (echoed)"
+            })?;
         }
     }
     Ok(())
@@ -195,7 +206,8 @@ mod tests {
     // Prints an option as the pseudosection does.
     fn print(code: EdnsOptionCode, data: &[u8]) -> String {
         let mut output = String::new();
-        write_option(&mut output, EdnsOption { code, data }).expect("failed to print the option");
+        write_option(&mut output, EdnsOption { code, data }, false)
+            .expect("failed to print the option");
         output
     }
 
@@ -337,6 +349,30 @@ mod tests {
             cookie,
             "; COOKIE: 0123456789abcdef010000006b378fb14142434445464748"
         );
+    }
+
+    // Exercises a COOKIE option that rsdns checked, which dig follows with
+    // whether the server sent a cookie of its own: good when it did, echoed
+    // when it sent back the client cookie alone. Simulates the two responses
+    // to a query that carried cookies.
+    #[test]
+    fn checked_cookie_prints_verdict() {
+        let print = |data: &[u8]| {
+            let mut output = String::new();
+            let option = EdnsOption {
+                code: EdnsOptionCode::COOKIE,
+                data,
+            };
+            write_option(&mut output, option, true).expect("failed to print the option");
+            output
+        };
+
+        // the client cookie alone is echoed
+        assert_eq!(print(&[1; 8]), "; COOKIE: 0101010101010101 (echoed)");
+
+        // a server cookie after the client cookie is good
+        let cookie = print(&[1; 16]);
+        assert_eq!(cookie, "; COOKIE: 01010101010101010101010101010101 (good)");
     }
 
     // Exercises the edns-tcp-keepalive option, which dig prints as the timeout

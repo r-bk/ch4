@@ -681,7 +681,7 @@ impl<'a, 'b> Output<'a, 'b> {
                 opt.udp_payload_size(),
             )?;
             for option in options.clone() {
-                write_option(&mut output, option?)?;
+                write_option(&mut output, option?, self.args.cookies_checked())?;
                 output.push('\n');
             }
             Ok(output)
