@@ -12,6 +12,7 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
     }
     match option.code {
         EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
+        EdnsOptionCode::COOKIE => write_cookie(w, option.data),
         EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
         _ => write_generic(w, option.data),
     }
@@ -34,6 +35,16 @@ fn write_ecs<W: Write>(w: &mut W, ecs: ClientSubnet) -> Result<()> {
         " {}/{}/{}",
         ecs.address, ecs.source_prefix_length, ecs.scope_prefix_length
     )?;
+    Ok(())
+}
+
+fn write_cookie<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
+    if !data.is_empty() {
+        w.write_char(' ')?;
+        for b in data {
+            write!(w, "{b:02x}")?;
+        }
+    }
     Ok(())
 }
 
@@ -131,6 +142,27 @@ mod tests {
         assert_eq!(
             ecs,
             r#"; edns-client-subnet: 00 01 17 00 c0 00 03 (".......")"#
+        );
+    }
+
+    // Exercises the COOKIE option, which dig prints as one string of hex
+    // digits. Simulates a response that echoes the client cookie alone, and
+    // one that adds a server cookie of 16 octets.
+    #[test]
+    fn cookie_prints_hex() {
+        let print = |data: &[u8]| print(EdnsOptionCode::COOKIE, data);
+
+        // the client cookie alone
+        let cookie = print(b"\x01\x23\x45\x67\x89\xab\xcd\xef");
+        assert_eq!(cookie, "; COOKIE: 0123456789abcdef");
+
+        // the client cookie followed by the server cookie
+        let mut data = b"\x01\x23\x45\x67\x89\xab\xcd\xef".to_vec();
+        data.extend_from_slice(b"\x01\x00\x00\x00\x6b\x37\x8f\xb1ABCDEFGH");
+        let cookie = print(&data);
+        assert_eq!(
+            cookie,
+            "; COOKIE: 0123456789abcdef010000006b378fb14142434445464748"
         );
     }
 
