@@ -32,9 +32,8 @@ pub fn render(is_async: bool) -> TokenStream {
                 return format.read();
             }
 
-            let mut client = Client::new(args.config.clone()) #await_kw ?;
-
             for qname in args.qnames.iter() {
+                let mut client = Client::new(args.config.clone()) #await_kw ?;
                 let now = SystemTime::now();
                 let size = client
                     .query_raw(qname, args.qtype(), args.qclass, &mut buf) #await_kw ?;
