@@ -167,6 +167,12 @@ pub struct Args {
     /// +[no]cookie   - sends and checks (does not send) DNS cookies.
     ///                 Enables EDNS.
     ///
+    /// +ednsopt=#[:hex]
+    ///               - sends the EDNS option of the code, with the data in
+    ///                 hex, empty by default. May be repeated.
+    ///
+    /// +noednsopt    - sends none of the options of +ednsopt.
+    ///
     /// +[no]rust     - enables (disables) rust output.
     ///                 When enabled, prints the response as a Rust array.
     ///
@@ -292,6 +298,7 @@ impl Args {
         let mut expire = false;
         let mut keepalive = false;
         let mut dns_cookies = false;
+        let mut ednsopts = Vec::new();
 
         for a in self.positional.iter() {
             match a.as_str() {
@@ -353,6 +360,14 @@ impl Args {
                     edns_enabled = true
                 }
                 "+nocookie" => dns_cookies = false,
+                s if let Some(value) = s.strip_prefix("+ednsopt=") => {
+                    let Some(option) = ednsopt(value) else {
+                        eprintln!("bad option: {s}");
+                        exit(1);
+                    };
+                    ednsopts.push(option)
+                }
+                "+noednsopt" => ednsopts.clear(),
                 "@" => {
                     eprintln!("no nameserver after @");
                     exit(1);
@@ -435,6 +450,9 @@ impl Args {
                     data: &[],
                 });
             }
+            for (code, data) in ednsopts.iter() {
+                options.push(EdnsOption { code: *code, data });
+            }
         }
 
         #[allow(unused_mut)]
@@ -505,6 +523,19 @@ fn subnet_data(value: &str) -> Option<Vec<u8>> {
         None => 128,
     };
     ClientSubnet::query_data(address, prefix).ok()
+}
+
+fn ednsopt(value: &str) -> Option<(EdnsOptionCode, Vec<u8>)> {
+    let (code, hex) = value.split_once(':').unwrap_or((value, ""));
+    let code: u16 = code.parse().ok()?;
+    if hex.len() % 2 != 0 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let data = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    Some((code.into(), data))
 }
 
 fn get_param_val<T: FromStr>(s: &str) -> T {
@@ -888,6 +919,43 @@ mod tests {
             let mut args = Args::try_parse_from(argv).expect("failed to parse the arguments");
             args.parse_args().expect("failed to read the options");
             assert_eq!(args.cookies_checked(), checked, "{read:?}");
+        }
+    }
+
+    // Exercises the options of +ednsopt, which ch4 sends as dig does: the
+    // code with the data in hex, in the order of the command line, every one
+    // that +noednsopt does not clear, and only with EDNS, which +ednsopt
+    // leaves as it is. Simulates command lines with an empty option, an
+    // option with data in both cases, two options, +noednsopt between
+    // options, +noedns, and values that are not an option.
+    #[test]
+    fn ednsopt_follows_dig() {
+        let option = |code: u16, data: &[u8]| (EdnsOptionCode::from(code), data.to_vec());
+
+        // the code alone sends an empty option
+        assert_eq!(options(&["+ednsopt=3"]), [option(3, b"")]);
+
+        // the data is read in hex of either case
+        let expected = [option(65001, b"\xde\xad")];
+        assert_eq!(options(&["+ednsopt=65001:DEad"]), expected);
+
+        // the options are sent in the order of the command line
+        let expected = [option(3, b""), option(65001, b"\x01")];
+        assert_eq!(options(&["+ednsopt=3", "+ednsopt=65001:01"]), expected);
+
+        // +noednsopt clears the options before it
+        let opts = ["+ednsopt=3", "+noednsopt", "+ednsopt=19"];
+        assert_eq!(options(&opts), [option(19, b"")]);
+
+        // +ednsopt leaves EDNS off, and sends no option without it
+        let conf = config(&["+noedns", "+ednsopt=3"]);
+        assert_eq!(conf.edns(), EDns::Off);
+        assert_eq!(options(&["+noedns", "+ednsopt=3"]), []);
+
+        // a code that is not a number or above 65535, and data that is not
+        // whole octets of hex digits are bad options
+        for value in ["", "nsid", "65536", "3:f", "3:zz", "3:+f", "3:\u{e9}"] {
+            assert_eq!(ednsopt(value), None, "{value}");
         }
     }
 }
