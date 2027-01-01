@@ -21,6 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     which *dig* prints as numbers.
   - ch4 prints every byte of a text outside printable ASCII as a dot, where
     *dig* prints the bytes above 127 as they are.
+- add the options `+[no]nsid`, `+[no]subnet=addr[/#]`, `+[no]expire`,
+  `+[no]keepalive`, `+[no]cookie`, `+ednsopt=#[:hex]` and `+noednsopt`, which
+  send EDNS options and DNS cookies as *dig* does, e.g. `ch4 +nsid +cookie
+  example.com`, with these differences:
+  - `+keepalive` needs `+tcp`, where *dig* sends the option over UDP too.
+  - `+subnet` fails on a prefix length longer than the address, which *dig*
+    cuts to the length of the address.
+  - `+ednsopt` takes the option code as a number alone, fails on the option
+    10 with `+cookie`, and on the option 11 without `+tcp`.
+  - ch4 takes no response with another client cookie than the one it sent,
+    nor one with a malformed COOKIE option, and the query fails, over UDP
+    once it times out. *dig* prints the first with `(bad)`, and either prints
+    the second with a warning or refuses it.
 
 ### Changed
 
