@@ -7,6 +7,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- upgrade to `rsdns v0.35.0`
+- print the names of the response codes 6 to 11 and 17 to 23 in the status of
+  a response, e.g. `status: NOTAUTH`. Until now ch4 printed `RCODE<n>`, e.g.
+  `status: RCODE9`. *dig* prints the same names, but for 11, which it prints
+  as `RESERVED11`, and 17 to 22, which it prints as `?17` to `?22`.
+
 ## [0.26.0] - 2026-12-31
 
 ### Changed
@@ -769,3 +779,4 @@ This release only refreshes the dependencies, without changing anything in *ch4*
 [0.24.0]: https://github.com/r-bk/ch4/compare/v0.23.1...v0.24.0
 [0.25.0]: https://github.com/r-bk/ch4/compare/v0.24.0...v0.25.0
 [0.26.0]: https://github.com/r-bk/ch4/compare/v0.25.0...v0.26.0
+[Unreleased]: https://github.com/r-bk/ch4/compare/v0.26.0...HEAD
