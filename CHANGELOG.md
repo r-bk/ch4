@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   does, and writes the file of `--save`. Until now ch4 panicked and wrote no
   file. A write of the output that fails otherwise, such as to a full disk,
   ends ch4 with an error.
+- write the file of `--save` when the responses come from `--read`, as in
+  `ch4 --read old.json --save new.json`, and show both files in the header of
+  each response. Until now ch4 wrote no file and showed `--save` alone.
+- fail with `the file holds a message that is not base64` when a message in
+  the file of `--read` does not decode. Until now ch4 took it as an empty
+  message, and failed with `buffer end reached unexpectedly` or, with `+rust`,
+  printed an empty array.
 
 ## [0.27.0] - 2027-01-01
 
