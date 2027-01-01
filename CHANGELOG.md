@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     *dig* prints `EDE` and `CLIENT-SUBNET`.
   - ch4 prints the data of `edns-key-tag` and of the options 16 and 17 in hex,
     which *dig* prints as numbers.
-  - ch4 prints every byte of a text outside printable ASCII as a dot, where
-    *dig* prints the bytes above 127 as they are.
+  - ch4 prints every byte of the text of an Extended DNS Error outside
+    printable ASCII as a dot, where *dig* prints the bytes above 127 as they
+    are when the text is UTF-8.
 - add the options `+[no]nsid`, `+[no]subnet=addr[/#]`, `+[no]expire`,
   `+[no]keepalive`, `+[no]cookie`, `+ednsopt=#[:hex]` and `+noednsopt`, which
   send EDNS options and DNS cookies as *dig* does, e.g. `ch4 +nsid +cookie
