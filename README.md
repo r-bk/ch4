@@ -1,14 +1,22 @@
 # ch4 - DNS Client Tool
 
+[![crates.io][crates-badge]][crates-url]
+[![CI][ci-badge]][ci-url]
+[![MSRV][msrv-badge]][crates-url]
+[![license][license-badge]](#license)
+
+[crates-badge]: https://img.shields.io/crates/v/ch4.svg
+[crates-url]: https://crates.io/crates/ch4
+[ci-badge]: https://github.com/r-bk/ch4/actions/workflows/ci.yml/badge.svg
+[ci-url]: https://github.com/r-bk/ch4/actions/workflows/ci.yml
+[msrv-badge]: https://img.shields.io/crates/msrv/ch4
+[license-badge]: https://img.shields.io/crates/l/ch4
+
 **ch4** is a DNS client for the command line in the spirit of
 [dig](https://en.wikipedia.org/wiki/Dig_(command)), built on
 [rsdns](https://github.com/r-bk/rsdns). Its goal is to expose the capabilities
 of *rsdns* in a concise manner, and it prints responses as *dig* does.
 
-[![crates.io][crates-badge]][crates-url]
-
-[crates-badge]: https://img.shields.io/crates/v/ch4.svg
-[crates-url]: https://crates.io/crates/ch4
 
 ## Features
 
