@@ -1,4 +1,5 @@
 mod edns;
+mod out;
 mod rdata;
 mod rrset;
 mod rust;
@@ -12,8 +13,9 @@ mod zone;
 use crate::{
     args::{Args, OutputFormat},
     errors::{Result, kind},
-    fmt::save::EncodedMessage,
+    fmt::{out::Out, save::EncodedMessage},
 };
+pub use out::stdout;
 use rdata::{RDataFmt, RDataFormatter};
 use rsdns::{
     message::{RecordsSection, reader::MessageReader},
@@ -23,6 +25,7 @@ use rsdns::{
     },
 };
 use std::{
+    io::{StdoutLock, Write},
     net::SocketAddr,
     time::{Duration, SystemTime},
 };
@@ -31,6 +34,7 @@ pub struct Format<'a> {
     args: &'a Args,
     cnt: usize,
     json: Vec<serde_json::Value>,
+    out: Out<StdoutLock<'static>>,
 }
 
 impl<'a> Format<'a> {
@@ -39,6 +43,7 @@ impl<'a> Format<'a> {
             args,
             cnt: 0,
             json: Vec::new(),
+            out: stdout(),
         }
     }
 
@@ -52,10 +57,14 @@ impl<'a> Format<'a> {
         elapsed: Option<Duration>,
     ) -> Result<()> {
         match self.args.format {
-            OutputFormat::Short => self.short(msg)?,
+            OutputFormat::Short => {
+                let text = self.short(msg)?;
+                self.out.write_all(text.as_bytes())?;
+            }
             OutputFormat::Zone | OutputFormat::ZoneRfc3597 => self.zone(msg, ns, ts, elapsed)?,
             OutputFormat::Rust => self.rust(qname, qtype, msg)?,
         };
+        self.out.flush()?;
         if self.args.has_save_path() {
             self.json
                 .push(EncodedMessage::encode(msg, qname, qtype, ns, ts, elapsed)?);
@@ -89,7 +98,7 @@ impl<'a> Format<'a> {
         Ok(())
     }
 
-    fn short(&self, msg: &[u8]) -> Result<()> {
+    fn short(&self, msg: &[u8]) -> Result<String> {
         let qtype = self.args.qtype();
         let mut mr = MessageReader::new(msg)?;
         mr.header()?;
@@ -194,23 +203,21 @@ impl<'a> Format<'a> {
         }
     }
 
-    fn short_rrset<D: RData>(msg: &[u8]) -> Result<()>
+    fn short_rrset<D: RData>(msg: &[u8]) -> Result<String>
     where
         RDataFmt: RDataFormatter<String, D>,
     {
         let rr_set = RecordSet::<D>::from_msg(msg)?;
         let mut buf = String::new();
         rrset::fmt_short(&mut buf, &rr_set)?;
-        print!("{buf}");
-        Ok(())
+        Ok(buf)
     }
 
-    fn short_hs_a(msg: &[u8]) -> Result<()> {
+    fn short_hs_a(msg: &[u8]) -> Result<String> {
         let rr_set = Self::hs_a_rrset(msg)?;
         let mut buf = String::new();
         rrset::fmt_short(&mut buf, &rr_set)?;
-        print!("{buf}");
-        Ok(())
+        Ok(buf)
     }
 
     fn hs_a_rrset(msg: &[u8]) -> Result<RecordSet<data::A>> {
@@ -262,23 +269,23 @@ impl<'a> Format<'a> {
     }
 
     fn zone(
-        &self,
+        &mut self,
         msg: &[u8],
         ns: Option<SocketAddr>,
         ts: Option<SystemTime>,
         elapsed: Option<Duration>,
     ) -> Result<()> {
         if self.cnt > 0 {
-            println!();
+            writeln!(self.out)?;
         }
-        zone::Output::new(self.args, msg, ns, ts, elapsed)?.print()
+        zone::Output::new(self.args, msg, ns, ts, elapsed)?.print(&mut self.out)
     }
 
-    fn rust(&self, qname: Option<&str>, qtype: Option<Type>, msg: &[u8]) -> Result<()> {
+    fn rust(&mut self, qname: Option<&str>, qtype: Option<Type>, msg: &[u8]) -> Result<()> {
         let name = format!("M{}", self.cnt);
         let mut buf = String::new();
         rust::fmt(&mut buf, qtype, qname, &name, msg)?;
-        println!("{buf}");
+        writeln!(self.out, "{buf}")?;
         Ok(())
     }
 }
