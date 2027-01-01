@@ -5,6 +5,7 @@ use rsdns::{
     records::{Class, EdnsOption, EdnsOptionCode, Type, options::ClientSubnet},
 };
 use std::{
+    io::Write,
     net::{IpAddr, SocketAddr, ToSocketAddrs},
     process::exit,
     str::FromStr,
@@ -187,7 +188,7 @@ impl Args {
         let mut args = Args::parse();
 
         if args.info {
-            Args::show_info();
+            Args::show_info()?;
             exit(0);
         }
 
@@ -236,28 +237,48 @@ impl Args {
         self.qtype.unwrap()
     }
 
-    fn show_info() {
-        println!("build time:          {}", bi::BUILT_TIME_UTC);
-        println!("ch4 semver:          {}", bi::PKG_VERSION);
-        println!("rsdns semver:        {}", Self::find_rsdns_version());
-        println!(
+    fn show_info() -> Result<()> {
+        let mut out = crate::fmt::stdout();
+        writeln!(out, "build time:          {}", bi::BUILT_TIME_UTC)?;
+        writeln!(out, "ch4 semver:          {}", bi::PKG_VERSION)?;
+        writeln!(out, "rsdns semver:        {}", Self::find_rsdns_version())?;
+        writeln!(
+            out,
             "git hash:            {}",
             bi::GIT_COMMIT_HASH.unwrap_or("n/a")
-        );
+        )?;
 
-        println!("compiler:            {}", bi::RUSTC);
-        println!("rustc:               {}", bi::RUSTC_VERSION);
+        writeln!(out, "compiler:            {}", bi::RUSTC)?;
+        writeln!(out, "rustc:               {}", bi::RUSTC_VERSION)?;
 
-        println!("cargo features:      {}", bi::FEATURES_STR.to_lowercase());
-        println!("cargo profile:       {}", bi::PROFILE);
-        println!("cargo target:        {}", bi::TARGET);
-        println!("endianness:          {}", bi::CFG_ENDIAN);
-        println!("pointer width:       {}", bi::CFG_POINTER_WIDTH);
+        writeln!(
+            out,
+            "cargo features:      {}",
+            bi::FEATURES_STR.to_lowercase()
+        )?;
+        writeln!(out, "cargo profile:       {}", bi::PROFILE)?;
+        writeln!(out, "cargo target:        {}", bi::TARGET)?;
+        writeln!(out, "endianness:          {}", bi::CFG_ENDIAN)?;
+        writeln!(out, "pointer width:       {}", bi::CFG_POINTER_WIDTH)?;
 
-        println!("build system name:   {}", env!("CH4_SYSINFO_NAME"));
-        println!("build os version:    {}", env!("CH4_SYSINFO_OS_VERSION"));
-        println!("build cpu vendor:    {}", env!("CH4_SYSINFO_CPU_VENDOR"));
-        println!("build cpu brand:     {}", env!("CH4_SYSINFO_CPU_BRAND"));
+        writeln!(out, "build system name:   {}", env!("CH4_SYSINFO_NAME"))?;
+        writeln!(
+            out,
+            "build os version:    {}",
+            env!("CH4_SYSINFO_OS_VERSION")
+        )?;
+        writeln!(
+            out,
+            "build cpu vendor:    {}",
+            env!("CH4_SYSINFO_CPU_VENDOR")
+        )?;
+        writeln!(
+            out,
+            "build cpu brand:     {}",
+            env!("CH4_SYSINFO_CPU_BRAND")
+        )?;
+        out.flush()?;
+        Ok(())
     }
 
     fn find_rsdns_version() -> &'static str {
@@ -272,9 +293,11 @@ impl Args {
 
     fn list_nameservers() -> Result<()> {
         let dns_servers = crate::os_nameservers()?;
+        let mut out = crate::fmt::stdout();
         for addr in dns_servers.iter() {
-            println!("{addr}");
+            writeln!(out, "{addr}")?;
         }
+        out.flush()?;
         Ok(())
     }
 
