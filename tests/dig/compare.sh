@@ -200,7 +200,8 @@ options() {
         opt && !/^; / { opt = 0 }
         (opt && !/^; EDNS:/) || /^ch4 failed/' |
         sed -e 's/^; EDE:/; Extended DNS Error:/' \
-            -e 's/^; CLIENT-SUBNET:/; edns-client-subnet:/'
+            -e 's/^; CLIENT-SUBNET:/; edns-client-subnet:/' \
+            -e 's/^; EXPIRE:/; EDNS EXPIRE:/'
 }
 
 # the queries whose responses carry EDNS options:
@@ -208,6 +209,7 @@ options() {
 #   desired, carries an Extended DNS Error
 # - the answer to +nsid carries the server-id of named.conf
 # - the answer to +subnet echoes the subnet with a scope of 0
+# - the answer to +expire for a secondary zone carries its expire timer
 option_queries=(
     "nothere.test A +rec"
     "example SOA +nsid"
@@ -215,14 +217,19 @@ option_queries=(
     "example SOA +subnet=2001:db8::1/56"
     "example SOA +subnet=10/8"
     "example SOA +subnet=0"
+    "obsolete.example SOA +expire"
 )
 
-# print the responses and compare their options
+# print the responses and compare their options; the expire timer counts
+# down, so a second may pass between the two responses: print them again
 for query in "${option_queries[@]}"; do
     read -ra words <<<"$query"
     queries=$((queries + 1))
-    expected=$(run_dig +nocookie "${words[@]}" | options)
-    actual=$(run_ch4 "${words[@]}" | options)
+    for _ in 1 2 3; do
+        expected=$(run_dig +nocookie "${words[@]}" | options)
+        actual=$(run_ch4 "${words[@]}" | options)
+        [[ $expected != "$actual" ]] || break
+    done
     if [[ -z $expected ]]; then
         fail "$query: no option from dig"
     fi
