@@ -44,6 +44,7 @@ of *rsdns* in a concise manner, and it prints responses as *dig* does.
 
 - [Installation](docs/INSTALL.md): how to build and install ch4 with cargo
 - [Options](docs/OPTIONS.md): every option of ch4, with the RFC that it follows
+- [Differences from dig](docs/DIFFERENCES.md): what ch4 does otherwise than *dig*
 
 
 ## Quick start
