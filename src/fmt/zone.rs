@@ -1,12 +1,15 @@
 use crate::{
     args::Args,
     errors::{Result, kind},
-    fmt::rdata::{RDataFmt, RDataFormatter, is_printed_in, write_generic},
+    fmt::{
+        edns::write_option,
+        rdata::{RDataFmt, RDataFormatter, is_printed_in, write_generic},
+    },
 };
 use jiff::{ZonedDateTime, fmt::rfc2822};
 use rsdns::{
     message::{Header, RCode, RecordsSection, reader::MessageReader},
-    records::{Class, Opt, Type, data::*},
+    records::{Class, EdnsOptions, Opt, Type, data::*},
 };
 use std::{
     fmt::{self, Display, Write},
@@ -47,7 +50,7 @@ pub struct Output<'a, 'b> {
     ts: Option<SystemTime>,
     elapsed: Option<Duration>,
     sizes: Sizes,
-    opt: Option<Opt>,
+    opt: Option<(Opt, EdnsOptions<'b>)>,
 }
 
 macro_rules! fmt_size {
@@ -78,7 +81,7 @@ impl<'a, 'b> Output<'a, 'b> {
         })
     }
 
-    fn scan_message(msg: &[u8]) -> Result<(Sizes, Option<Opt>)> {
+    fn scan_message(msg: &[u8]) -> Result<(Sizes, Option<(Opt, EdnsOptions<'_>)>)> {
         let mut sizes = Sizes::default();
         let mut opt = None;
         let mut buf = String::new();
@@ -95,7 +98,8 @@ impl<'a, 'b> Output<'a, 'b> {
             let header = mr.record_header()?;
 
             if header.section() == RecordsSection::Additional && header.rtype() == Type::OPT {
-                opt = Some(mr.opt_record(header.marker())?);
+                let options = mr.edns_options_at(header.marker())?;
+                opt = Some((mr.opt_record(header.marker())?, options));
             } else {
                 sizes.name = sizes.name.max(header.name().text_len());
                 sizes.rclass = sizes.rclass.max(fmt_size!(ClassName(header.rclass()), buf));
@@ -146,7 +150,7 @@ impl<'a, 'b> Output<'a, 'b> {
 
     fn format_response_header(&self, header: &Header) -> Result<String> {
         let mut output = String::new();
-        let status = if let Some(ref o) = self.opt {
+        let status = if let Some((ref o, _)) = self.opt {
             RCode::extended(header.flags.response_code(), o.rcode_extension())
         } else {
             header.flags.response_code()
@@ -657,7 +661,7 @@ impl<'a, 'b> Output<'a, 'b> {
     fn format_opt(&self) -> Result<String> {
         let mut output = String::new();
 
-        if let Some(ref opt) = self.opt {
+        if let Some((ref opt, ref options)) = self.opt {
             let mut flags = String::new();
             if opt.dnssec_ok() {
                 flags.push_str(" do");
@@ -673,6 +677,10 @@ impl<'a, 'b> Output<'a, 'b> {
                 flags,
                 opt.udp_payload_size(),
             )?;
+            for option in options.clone() {
+                write_option(&mut output, option?)?;
+                output.push('\n');
+            }
             Ok(output)
         } else {
             kind::NO_OPT_RECORD.into()
@@ -818,6 +826,38 @@ mod tests {
                 opt,
                 format!(";; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:{flags}; udp: 1232\n")
             );
+        }
+    }
+
+    // Exercises the EDNS options of the OPT pseudosection, which dig prints one
+    // on a line after the EDNS line, in the order of the message, and an
+    // option that ends past the data of the record, which is an error.
+    // Simulates a response with the NSID of a server and an option without a
+    // name, and a response whose option claims more data than it holds.
+    #[test]
+    fn opt_prints_options() {
+        let args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
+        for (rdata, expected) in [
+            (
+                &b"\x00\x0b\x00\x03\x00\x03ns1\xfd\xe9\x00\x00"[..],
+                Some("; NSID: 6e 73 31 (\"ns1\")\n; OPT=65001:\n"),
+            ),
+            (b"\x00\x04\x00\x03\x00\x05ns1", None),
+        ] {
+            // a response to example. A with an OPT record of UDP size 1232
+            // and the data rdata, which starts with its length
+            let mut msg = response(PLAIN, PLAIN);
+            msg[11] = 1;
+            msg.extend_from_slice(b"\x00\x00\x29\x04\xd0\x00\x00\x00\x00");
+            msg.extend_from_slice(rdata);
+
+            // the options follow the EDNS line, or the message is an error
+            let output = Output::new(&args, &msg, None, None, None).expect("failed to scan");
+            let opt = output.format_opt().ok();
+            let expected = expected.map(|options| {
+                format!(";; OPT PSEUDOSECTION:\n; EDNS: version: 0, flags:; udp: 1232\n{options}")
+            });
+            assert_eq!(opt, expected);
         }
     }
 
