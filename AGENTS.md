@@ -22,6 +22,7 @@ ch4 is a DNS client tool in the spirit of dig: it sends queries with
 | `.github/workflows/ci-custom-rsdns.yml` | the CI against `dep/rsdns`, on `*_custom` branches |
 | `deny.toml`                             | dependency policy, checked by cargo-deny           |
 | `CHANGELOG.md`                          | what each release changes, for users               |
+| `docs/`                                 | the docs for users that the README links to        |
 
 ## Checks
 
@@ -144,6 +145,7 @@ The title is `topic: subject`.
   | `ci`                          | `.github/workflows/`                     |
   | `github`                      | other GitHub settings in `.github/`      |
   | `readme`                      | `README.md`                              |
+  | `docs`                        | `docs/`                                  |
   | `changelog`                   | `CHANGELOG.md`                           |
   | `agents`                      | `AGENTS.md`                              |
 
