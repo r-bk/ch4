@@ -214,6 +214,7 @@ options() {
 # - the answer to +expire for a secondary zone carries its expire timer
 # - the answer to +keepalive over TCP carries the timeout of BIND
 # - the answer to +cookie carries the client cookie and a server cookie
+# - +ednsopt asks for an NSID, and sends a subnet, which the answer echoes
 option_queries=(
     "nothere.test A +rec"
     "example SOA +nsid"
@@ -224,6 +225,8 @@ option_queries=(
     "obsolete.example SOA +expire"
     "example SOA +tcp +keepalive"
     "example SOA +cookie"
+    "example SOA +ednsopt=3"
+    "example SOA +ednsopt=8:00011800c00002"
 )
 
 # print the responses and compare their options; the expire timer counts
