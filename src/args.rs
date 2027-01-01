@@ -203,13 +203,13 @@ impl Args {
     }
 
     pub fn cmd_line(&self) -> String {
-        let pfx = if self.has_save_path() {
-            format!("--save {} ", self.save_path.as_deref().unwrap())
-        } else if self.has_read_path() {
-            format!("--read {} ", self.read_path.as_deref().unwrap())
-        } else {
-            "".to_string()
-        };
+        let mut pfx = String::new();
+        if self.has_save_path() {
+            pfx += &format!("--save {} ", self.save_path.as_deref().unwrap());
+        }
+        if self.has_read_path() {
+            pfx += &format!("--read {} ", self.read_path.as_deref().unwrap());
+        }
         format!("{}{}", pfx, self.positional.join(" "))
     }
 
@@ -983,5 +983,30 @@ mod tests {
         for value in ["", "nsid", "65536", "3:f", "3:zz", "3:+f", "3:\u{e9}"] {
             assert_eq!(ednsopt(value), None, "{value}");
         }
+    }
+
+    // Exercises the command line that the header of a response shows: the
+    // files of --save and --read, then the arguments. Simulates each file
+    // alone, both together, and neither.
+    #[test]
+    fn cmd_line_shows_the_files() {
+        let cmd_line = |argv: &[&str]| {
+            let argv = ["ch4"].iter().chain(argv);
+            Args::try_parse_from(argv)
+                .expect("failed to parse the arguments")
+                .cmd_line()
+        };
+
+        // each file alone
+        assert_eq!(cmd_line(&["-s", "a.json", "x"]), "--save a.json x");
+        assert_eq!(cmd_line(&["-r", "a.json", "x"]), "--read a.json x");
+
+        // both files, whatever their order on the command line
+        let both = "--save b.json --read a.json x";
+        assert_eq!(cmd_line(&["-r", "a.json", "-s", "b.json", "x"]), both);
+        assert_eq!(cmd_line(&["-s", "b.json", "x", "-r", "a.json"]), both);
+
+        // the arguments alone
+        assert_eq!(cmd_line(&["@127.0.0.1", "x"]), "@127.0.0.1 x");
     }
 }
