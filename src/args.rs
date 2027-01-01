@@ -141,7 +141,7 @@ pub struct Args {
     ///                 one record on a line.
     ///
     /// +bufsize=#    - sets the EDNS0 max udp payload size [512, 65535].
-    ///                 [default: 4096]
+    ///                 [default: 1232]
     ///
     /// +[no]edns[=#] - enables/disables EDNS0.
     ///                 Optionally, sets the EDNS version [0, 255].
@@ -292,7 +292,7 @@ impl Args {
         let mut format = OutputFormat::Zone;
         let mut edns_enabled = true;
         let mut edns_version: u8 = 0;
-        let mut edns_udp_payload_size: u16 = 4096;
+        let mut edns_udp_payload_size: u16 = 1232;
         let mut nsid = false;
         let mut subnet = None;
         let mut expire = false;
@@ -709,7 +709,7 @@ mod tests {
     fn edns_flags_follow_dig() {
         let edns = |version| EDns::On {
             version,
-            udp_payload_size: 4096,
+            udp_payload_size: 1232,
         };
 
         // by default both flags are clear
