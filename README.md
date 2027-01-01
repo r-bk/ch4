@@ -28,14 +28,9 @@ by *rsdns* via the same set of features `net-tokio`, `net-smol` and `net-std`.
 [RFC 3597]: https://www.rfc-editor.org/rfc/rfc3597.html#section-5
 
 
-## Installation
+## Documentation
 
-```shell
-cargo install ch4
-```
-
-*ch4* currently doesn't provide pre-built binaries.
-See [rustup.rs](https://rustup.rs) for installation of cargo and the Rust toolchain.
+- [Installation](docs/INSTALL.md): how to build and install ch4 with cargo
 
 
 ## Examples
