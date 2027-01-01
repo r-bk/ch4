@@ -1,7 +1,13 @@
 use crate::errors::Result;
-use rsdns::records::{
-    EdnsOption, EdnsOptionCode,
-    options::{ClientSubnet, Expire, ExtendedDnsError, OptionData, TcpKeepalive, UpdateLease},
+use rsdns::{
+    names::Name,
+    records::{
+        EdnsOption, EdnsOptionCode,
+        options::{
+            Chain, ClientSubnet, Expire, ExtendedDnsError, OptionData, ReportChannel, TcpKeepalive,
+            UpdateLease,
+        },
+    },
 };
 use std::fmt::Write;
 
@@ -17,7 +23,9 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         EdnsOptionCode::COOKIE => write_cookie(w, option.data),
         EdnsOptionCode::EDNS_TCP_KEEPALIVE => write_as(w, option, write_keepalive),
         EdnsOptionCode::PADDING => write_padding(w, option.data),
+        EdnsOptionCode::CHAIN => write_as(w, option, write_chain),
         EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
+        EdnsOptionCode::REPORT_CHANNEL => write_as(w, option, write_report_channel),
         _ => write_generic(w, option.data),
     }
 }
@@ -110,6 +118,23 @@ fn write_padding<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
+fn write_name<W: Write>(w: &mut W, name: &Name) -> Result<()> {
+    let name = name.to_string();
+    let name = match name.as_str() {
+        "." => ".",
+        s => s.strip_suffix('.').unwrap_or(s),
+    };
+    write!(w, " \"{name}\"")?;
+    Ok(())
+}
+
+fn write_chain<W: Write>(w: &mut W, chain: Chain) -> Result<()> {
+    if let Some(ref name) = chain.closest_trust_point {
+        write_name(w, name)?;
+    }
+    Ok(())
+}
+
 fn write_ede<W: Write>(w: &mut W, ede: ExtendedDnsError) -> Result<()> {
     write!(w, " {}", ede.info_code.value())?;
     if let Some(name) = ede.info_code.name() {
@@ -135,6 +160,10 @@ fn write_generic<W: Write>(w: &mut W, data: &[u8]) -> Result<()> {
     write_printable(w, data)?;
     w.write_str("\")")?;
     Ok(())
+}
+
+fn write_report_channel<W: Write>(w: &mut W, channel: ReportChannel) -> Result<()> {
+    write_name(w, &channel.agent_domain)
 }
 
 fn write_printable<W: Write>(w: &mut W, bytes: &[u8]) -> Result<()> {
@@ -310,6 +339,41 @@ mod tests {
 
         // the empty option of a query is its name alone
         assert_eq!(print(b""), "; Padding:");
+    }
+
+    // Exercises the CHAIN option, which dig prints as the name of the closest
+    // trust point, quoted and without its final dot. Simulates a response
+    // that names a zone, one that names the root, a name with a dot and a
+    // double quote inside a label, the empty option of a query, and data that
+    // rsdns refuses: a compressed name.
+    #[test]
+    fn chain_prints_name() {
+        let print = |data: &[u8]| print(EdnsOptionCode::CHAIN, data);
+
+        // the name, quoted, without its final dot
+        assert_eq!(print(b"\x07example\x00"), r#"; CHAIN: "example""#);
+
+        // the root is a dot
+        assert_eq!(print(b"\x00"), r#"; CHAIN: ".""#);
+
+        // a dot and a double quote inside a label are escaped
+        assert_eq!(print(b"\x04a.b\"\x00"), r#"; CHAIN: "a\.b\"""#);
+
+        // the empty option of a query is its name alone
+        assert_eq!(print(b""), "; CHAIN:");
+
+        // a compressed name prints in the generic form
+        assert_eq!(print(b"\xc0\x0c"), r#"; CHAIN: c0 0c ("..")"#);
+    }
+
+    // Exercises the Report-Channel option, which dig prints as the agent
+    // domain, quoted and without its final dot. Simulates a server that names
+    // the domain of its monitoring agent.
+    #[test]
+    fn report_channel_prints_name() {
+        // the agent domain, quoted, without its final dot
+        let channel = print(EdnsOptionCode::REPORT_CHANNEL, b"\x05agent\x07example\x00");
+        assert_eq!(channel, r#"; Report-Channel: "agent.example""#);
     }
 
     // Exercises the Extended DNS Error option, which dig prints as its code,
