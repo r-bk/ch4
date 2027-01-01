@@ -1,7 +1,7 @@
 use crate::errors::Result;
 use rsdns::records::{
     EdnsOption, EdnsOptionCode,
-    options::{ClientSubnet, ExtendedDnsError, OptionData},
+    options::{ClientSubnet, Expire, ExtendedDnsError, OptionData, UpdateLease},
 };
 use std::fmt::Write;
 
@@ -11,7 +11,9 @@ pub fn write_option<W: Write>(w: &mut W, option: EdnsOption<'_>) -> Result<()> {
         None => write!(w, "; OPT={}:", option.code)?,
     }
     match option.code {
+        EdnsOptionCode::UPDATE_LEASE => write_as(w, option, write_update_lease),
         EdnsOptionCode::EDNS_CLIENT_SUBNET => write_as(w, option, write_ecs),
+        EdnsOptionCode::EDNS_EXPIRE => write_as(w, option, write_expire),
         EdnsOptionCode::COOKIE => write_cookie(w, option.data),
         EdnsOptionCode::EXTENDED_DNS_ERROR => write_as(w, option, write_ede),
         _ => write_generic(w, option.data),
@@ -29,12 +31,57 @@ fn write_as<W: Write, D: OptionData>(
     }
 }
 
+fn write_duration<W: Write>(w: &mut W, secs: u32) -> Result<()> {
+    if secs == 0 {
+        w.write_str("0 seconds")?;
+        return Ok(());
+    }
+    let units = [
+        (secs / 604800, "week"),
+        (secs / 86400 % 7, "day"),
+        (secs / 3600 % 24, "hour"),
+        (secs / 60 % 60, "minute"),
+        (secs % 60, "second"),
+    ];
+    let mut sep = "";
+    for (count, unit) in units {
+        if count != 0 {
+            let plural = if count == 1 { "" } else { "s" };
+            write!(w, "{sep}{count} {unit}{plural}")?;
+            sep = " ";
+        }
+    }
+    Ok(())
+}
+
+fn write_update_lease<W: Write>(w: &mut W, lease: UpdateLease) -> Result<()> {
+    write!(w, " {}", lease.lease)?;
+    if let Some(key_lease) = lease.key_lease {
+        write!(w, "/{key_lease}")?;
+    }
+    w.write_str(" (")?;
+    write_duration(w, lease.lease)?;
+    if let Some(key_lease) = lease.key_lease {
+        w.write_char('/')?;
+        write_duration(w, key_lease)?;
+    }
+    w.write_char(')')?;
+    Ok(())
+}
+
 fn write_ecs<W: Write>(w: &mut W, ecs: ClientSubnet) -> Result<()> {
     write!(
         w,
         " {}/{}/{}",
         ecs.address, ecs.source_prefix_length, ecs.scope_prefix_length
     )?;
+    Ok(())
+}
+
+fn write_expire<W: Write>(w: &mut W, expire: Expire) -> Result<()> {
+    write!(w, " {} (", expire.expire)?;
+    write_duration(w, expire.expire)?;
+    w.write_char(')')?;
     Ok(())
 }
 
@@ -120,6 +167,27 @@ mod tests {
         let unknown = print(EdnsOptionCode::from(65001), b"\xde\xad");
         assert_eq!(unknown, r#"; OPT=65001: de ad ("..")"#);
     }
+    // Exercises the Update Lease option, which dig prints as the lease and
+    // the key lease in seconds, followed by the same as a duration. Simulates
+    // the response of a server to an update with a lease alone, one with a
+    // key lease too, and data that rsdns refuses: five octets.
+    #[test]
+    fn update_lease_prints_leases() {
+        let print = |data: &[u8]| print(EdnsOptionCode::UPDATE_LEASE, data);
+
+        // the lease alone
+        let lease = print(b"\x00\x00\x0e\x10");
+        assert_eq!(lease, "; Update Lease: 3600 (1 hour)");
+
+        // the lease and the key lease
+        let lease = print(b"\x00\x00\x0e\x10\x00\x00\x1c\x20");
+        assert_eq!(lease, "; Update Lease: 3600/7200 (1 hour/2 hours)");
+
+        // data of five octets prints in the generic form
+        let lease = print(b"\x00\x00\x0e\x10\x00");
+        assert_eq!(lease, r#"; Update Lease: 00 00 0e 10 00 (".....")"#);
+    }
+
     // Exercises the edns-client-subnet option, which dig prints as the address
     // with the source and the scope prefix lengths. Simulates the responses of
     // a server to an IPv4 /24, to an IPv6 /56 with a scope of /48, and to the
@@ -143,6 +211,35 @@ mod tests {
             ecs,
             r#"; edns-client-subnet: 00 01 17 00 c0 00 03 (".......")"#
         );
+    }
+
+    // Exercises the EDNS EXPIRE option, which dig prints as the expire timer
+    // in seconds, followed by the same as a duration of weeks, days, hours,
+    // minutes and seconds, of which it leaves out those that are zero.
+    // Simulates the responses of a secondary server of a zone that expires in
+    // two weeks less four seconds, in a day, in a minute and a second, and of
+    // one whose zone expires now, and the empty option of a query.
+    #[test]
+    fn expire_prints_seconds_and_duration() {
+        let print = |data: &[u8]| print(EdnsOptionCode::EDNS_EXPIRE, data);
+
+        // the seconds and every unit that is not zero
+        let expire = print(b"\x00\x12\x74\xfc");
+        assert_eq!(
+            expire,
+            "; EDNS EXPIRE: 1209596 (1 week 6 days 23 hours 59 minutes 56 seconds)"
+        );
+        let expire = print(b"\x00\x01\x51\x80");
+        assert_eq!(expire, "; EDNS EXPIRE: 86400 (1 day)");
+        let expire = print(b"\x00\x00\x00\x3d");
+        assert_eq!(expire, "; EDNS EXPIRE: 61 (1 minute 1 second)");
+
+        // zero is zero seconds
+        let expire = print(b"\x00\x00\x00\x00");
+        assert_eq!(expire, "; EDNS EXPIRE: 0 (0 seconds)");
+
+        // the empty option of a query is its name alone
+        assert_eq!(print(b""), "; EDNS EXPIRE:");
     }
 
     // Exercises the COOKIE option, which dig prints as one string of hex
