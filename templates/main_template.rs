@@ -29,7 +29,8 @@ pub fn render(is_async: bool) -> TokenStream {
             let args = Args::get()?;
             let mut format = Format::new(&args);
             if args.has_read_path() {
-                return format.read();
+                format.read()?;
+                return format.done();
             }
 
             for qname in args.qnames.iter() {
