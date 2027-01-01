@@ -184,7 +184,7 @@ Arguments:
                           one record on a line.
           
           +bufsize=#    - sets the EDNS0 max udp payload size [512, 65535].
-                          [default: 4096]
+                          [default: 1232]
           
           +[no]edns[=#] - enables/disables EDNS0.
                           Optionally, sets the EDNS version [0, 255].
@@ -208,7 +208,7 @@ Arguments:
                           option. Needs +tcp.
           
           +[no]cookie   - sends and checks (does not send) DNS cookies.
-                          Enables EDNS.
+                          Enables EDNS. Cookies are sent by default.
           
           +ednsopt=#[:hex]
                         - sends the EDNS option of the code, with the data in
