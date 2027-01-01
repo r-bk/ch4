@@ -18,6 +18,7 @@ module errors {
         error UNSUPPORTED_QTYPE num=2 display="unsupported qtype"
         error NO_OPT_RECORD num=3 display="no opt record present"
         error FORMAT num=4 display="failed to format the output"
+        error MANY_OPT_RECORDS num=5 display="more than one opt record present"
     }
     category Json num=3 {
         error JSON_SYNTAX num=1 display="the file is not valid JSON"

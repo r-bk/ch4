@@ -98,6 +98,9 @@ impl<'a, 'b> Output<'a, 'b> {
             let header = mr.record_header()?;
 
             if header.section() == RecordsSection::Additional && header.rtype() == Type::OPT {
+                if opt.is_some() {
+                    return kind::MANY_OPT_RECORDS.into();
+                }
                 let options = mr.edns_options_at(header.marker())?;
                 opt = Some((mr.opt_record(header.marker())?, options));
             } else {
@@ -772,6 +775,24 @@ mod tests {
         msg.splice(12..12, b"\x07example\x00\x00\x01\x00\x01".iter().copied());
         let err = Output::scan_message(&msg).err().map(|e| e.to_string());
         assert_eq!(err.as_deref(), Some("unexpected questions count"));
+    }
+
+    // Exercises a response with a second OPT record, which RFC 6891 forbids
+    // and dig refuses. Simulates a response with an OPT record without
+    // options, followed by one with a COOKIE option.
+    #[test]
+    fn scan_refuses_second_opt() {
+        // a response to example. A with two OPT records, the second with a
+        // COOKIE option of 16 octets
+        let mut msg = response(PLAIN, PLAIN);
+        msg[11] = 2;
+        msg.extend_from_slice(b"\x00\x00\x29\x04\xd0\x00\x00\x00\x00\x00\x00");
+        msg.extend_from_slice(b"\x00\x00\x29\x04\xd0\x00\x00\x00\x00\x00\x14\x00\x0a\x00\x10");
+        msg.extend_from_slice(&[1; 16]);
+
+        // the scan fails
+        let err = Output::scan_message(&msg).err().map(|e| e.to_string());
+        assert_eq!(err.as_deref(), Some("more than one opt record present"));
     }
 
     // Exercises the flags of the header, which dig prints in the order qr aa
