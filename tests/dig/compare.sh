@@ -201,7 +201,8 @@ options() {
         (opt && !/^; EDNS:/) || /^ch4 failed/' |
         sed -e 's/^; EDE:/; Extended DNS Error:/' \
             -e 's/^; CLIENT-SUBNET:/; edns-client-subnet:/' \
-            -e 's/^; EXPIRE:/; EDNS EXPIRE:/'
+            -e 's/^; EXPIRE:/; EDNS EXPIRE:/' \
+            -e 's/^; TCP-KEEPALIVE:/; edns-tcp-keepalive:/'
 }
 
 # the queries whose responses carry EDNS options:
@@ -210,6 +211,7 @@ options() {
 # - the answer to +nsid carries the server-id of named.conf
 # - the answer to +subnet echoes the subnet with a scope of 0
 # - the answer to +expire for a secondary zone carries its expire timer
+# - the answer to +keepalive over TCP carries the timeout of BIND
 option_queries=(
     "nothere.test A +rec"
     "example SOA +nsid"
@@ -218,6 +220,7 @@ option_queries=(
     "example SOA +subnet=10/8"
     "example SOA +subnet=0"
     "obsolete.example SOA +expire"
+    "example SOA +tcp +keepalive"
 )
 
 # print the responses and compare their options; the expire timer counts
