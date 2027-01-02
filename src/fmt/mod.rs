@@ -58,7 +58,7 @@ impl<'a> Format<'a> {
     ) -> Result<()> {
         match self.args.format {
             OutputFormat::Short => {
-                let text = self.short(msg)?;
+                let text = Self::short(qtype.unwrap_or_else(|| self.args.qtype()), msg)?;
                 self.out.write_all(text.as_bytes())?;
             }
             OutputFormat::Zone | OutputFormat::ZoneRfc3597 => self.zone(msg, ns, ts, elapsed)?,
@@ -98,8 +98,7 @@ impl<'a> Format<'a> {
         Ok(())
     }
 
-    fn short(&self, msg: &[u8]) -> Result<String> {
-        let qtype = self.args.qtype();
+    fn short(qtype: Type, msg: &[u8]) -> Result<String> {
         let mut mr = MessageReader::new(msg)?;
         mr.header()?;
         let qclass = if mr.has_questions() {
@@ -293,7 +292,6 @@ impl<'a> Format<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     // Builds the response to a query for example. AAAA of class class, with
     // one AAAA record of that class.
@@ -379,15 +377,11 @@ mod tests {
     // AAAA records of the classes IN and CH, and a refused query of class CH.
     #[test]
     fn short_fails_on_class_in_type_of_other_class() {
-        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
-        args.qtype = Some(Type::AAAA);
-        let format = Format::new(&args);
-
         // the AAAA record of class IN prints
-        assert!(format.short(&aaaa_response(b"\x00\x01")).is_ok());
+        assert!(Format::short(Type::AAAA, &aaaa_response(b"\x00\x01")).is_ok());
 
         // the AAAA record of class CH fails
-        let err = format.short(&aaaa_response(b"\x00\x03")).err();
+        let err = Format::short(Type::AAAA, &aaaa_response(b"\x00\x03")).err();
         assert_eq!(
             err.map(|e| e.to_string()).as_deref(),
             Some("class is not supported")
@@ -396,7 +390,7 @@ mod tests {
         // the refusal of a query of class CH fails on its response code
         let mut refused = aaaa_response(b"\x00\x03");
         refused[3] = 0x85;
-        let err = format.short(&refused).err();
+        let err = Format::short(Type::AAAA, &refused).err();
         assert_eq!(
             err.map(|e| e.to_string()).as_deref(),
             Some("bad response code: REFUSED")
@@ -411,9 +405,6 @@ mod tests {
     // class CH.
     #[test]
     fn short_fails_on_nsap_ptr_of_other_class() {
-        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
-        args.qtype = Some(Type::NSAP_PTR);
-        let format = Format::new(&args);
         let response = |rcode: u8, class: &[u8; 2]| {
             let mut msg = Vec::new();
             // header: id 0, response with rd and ra and the response code
@@ -433,17 +424,17 @@ mod tests {
         };
 
         // the NSAP-PTR record of class IN prints
-        assert!(format.short(&response(0, b"\x00\x01")).is_ok());
+        assert!(Format::short(Type::NSAP_PTR, &response(0, b"\x00\x01")).is_ok());
 
         // the NSAP-PTR record of class CH fails
-        let err = format.short(&response(0, b"\x00\x03")).err();
+        let err = Format::short(Type::NSAP_PTR, &response(0, b"\x00\x03")).err();
         assert_eq!(
             err.map(|e| e.to_string()).as_deref(),
             Some("class is not supported")
         );
 
         // the refusal of a query of class CH fails on its response code
-        let err = format.short(&response(5, b"\x00\x03")).err();
+        let err = Format::short(Type::NSAP_PTR, &response(5, b"\x00\x03")).err();
         assert_eq!(
             err.map(|e| e.to_string()).as_deref(),
             Some("bad response code: REFUSED")
@@ -456,13 +447,9 @@ mod tests {
     // records of the classes ANY and NONE.
     #[test]
     fn short_fails_on_meta_class() {
-        let mut args = Args::try_parse_from(["ch4"]).expect("failed to parse the arguments");
-        args.qtype = Some(Type::AAAA);
-        let format = Format::new(&args);
-
         for class in [b"\x00\xff", b"\x00\xfe"] {
             // the response to a query of the meta class fails
-            let err = format.short(&aaaa_response(class)).err();
+            let err = Format::short(Type::AAAA, &aaaa_response(class)).err();
             assert_eq!(
                 err.map(|e| e.to_string()).as_deref(),
                 Some("class is not supported")
