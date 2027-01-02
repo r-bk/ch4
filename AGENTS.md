@@ -71,6 +71,8 @@ dig's on Linux.
 - Print as dig does: the same layout, the same record data and the same
   escapes. Compare new output with dig's. When ch4 starts to print the
   data of a type, add the type to `printed` in `tests/dig/compare.sh`.
+- A change that adds or removes an option, or changes what one does, updates
+  `docs/OPTIONS.md` too, with the RFC that the option follows, if any.
 - `build.rs` generates `main` from `templates/`, once async and once sync.
   Edit the template, never the generated code.
 - `build.rs` generates the errors from `tighterror.kdl` with
