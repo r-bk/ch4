@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the file of `--read` does not decode. Until now ch4 took it as an empty
   message, and failed with `buffer end reached unexpectedly` or, with `+rust`,
   printed an empty array.
+- print the records of the type that each response was saved with, in
+  `ch4 --read old.json +short`. Until now ch4 looked for records of the type
+  on the command line, A by default, and failed on a response to another
+  type. A saved response to ANY fails, as `ch4 +short ANY` does.
 
 ## [0.27.0] - 2027-01-01
 
