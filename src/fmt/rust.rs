@@ -21,6 +21,17 @@ fn question_class(msg: &[u8]) -> Option<Class> {
     mr.the_question_ref().ok().map(|q| q.qclass)
 }
 
+fn write_qname<W: Write>(w: &mut W, qname: &str) -> Result<()> {
+    for b in qname.bytes() {
+        if is_ascii_printable(&b) {
+            w.write_char(b as char)?;
+        } else {
+            write!(w, "\\{b:03}")?;
+        }
+    }
+    Ok(())
+}
+
 pub fn fmt<W: Write>(
     w: &mut W,
     qtype: Option<Type>,
@@ -29,9 +40,11 @@ pub fn fmt<W: Write>(
     msg: &[u8],
 ) -> Result<()> {
     if let (Some(qt), Some(qn)) = (qtype, qname) {
+        write!(w, "// {qt} ")?;
+        write_qname(w, qn)?;
         match question_class(msg) {
-            Some(qc) if qc != Class::IN => writeln!(w, "// {qt} {qn} {}", ClassName(qc))?,
-            _ => writeln!(w, "// {qt} {qn}")?,
+            Some(qc) if qc != Class::IN => writeln!(w, " {}", ClassName(qc))?,
+            _ => writeln!(w)?,
         }
     }
 
@@ -118,6 +131,37 @@ mod tests {
             let mut s = String::new();
             fmt(&mut s, Some(Type::TXT), Some("version.bind"), "M0", &msg)
                 .expect("failed to format the message");
+            assert_eq!(s.lines().next(), Some(header));
+        }
+    }
+
+    // Exercises the query name in the comment that heads the array, which
+    // keeps printable ASCII as it is and escapes every other byte, so that
+    // the name stays on the line of the comment and sends no control sequence
+    // to the terminal. Simulates the query names that a file of --read may
+    // hold: a plain one, ones with escapes, an escaped space included, and
+    // ones with a line break, an escape character and a non-ASCII letter.
+    #[test]
+    fn header_escapes_the_name() {
+        let cases = [
+            ("version.bind", "// TXT version.bind"),
+            ("a\\.b\\000.bind", "// TXT a\\.b\\000.bind"),
+            ("a\\ b.bind", "// TXT a\\ b.bind"),
+            ("a\nfn main() {}", "// TXT a\\010fn main() {}"),
+            ("a\x1b[2J.bind", "// TXT a\\027[2J.bind"),
+            ("b\u{fc}cher.de", "// TXT b\\195\\188cher.de"),
+        ];
+        for (qname, header) in cases {
+            // format the message and compare the first line of the output
+            let mut s = String::new();
+            fmt(
+                &mut s,
+                Some(Type::TXT),
+                Some(qname),
+                "M0",
+                &response(b"\x00\x01"),
+            )
+            .expect("failed to format the message");
             assert_eq!(s.lines().next(), Some(header));
         }
     }
