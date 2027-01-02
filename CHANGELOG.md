@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ch4 --read old.json +short`. Until now ch4 looked for records of the type
   on the command line, A by default, and failed on a response to another
   type. A saved response to ANY fails, as `ch4 +short ANY` does.
+- escape the bytes outside printable ASCII in the query name of a saved
+  response, in `ch4 --read old.json +rust`. Until now a file could put a line
+  break or a terminal control sequence in the output.
 
 ## [0.27.0] - 2027-01-01
 
